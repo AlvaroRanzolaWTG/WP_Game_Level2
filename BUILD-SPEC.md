@@ -339,8 +339,8 @@ Acceptance criteria that no test covers, each with its reason:
 | # | Step | What it covers | Status |
 |---|---|---|---|
 | 1 | Runner and red tests | `tests/run-tests.js`, `tests/tests.js` with the fixtures and all 31 tests, and every logic file as stubs returning typed defaults. Done when every test fails on its own assertion and none errors | Done, red at 04dfc91 after 2 prompts |
-| 2 | Logic | The rules behind all 31 tests in the 8 logic files. Done when all 31 pass and none is skipped | Done, green after 1 prompt |
-| 2b | The hand-over | Tests 32 to 34 red, then `Game.swap`, `Enemies.collide`, `Game.update` and `Game.respawn` changed so the incoming kid arrives where the outgoing one stood and a hurt hand-over is not instantly fatal. Done when all 34 pass | Done, red and green in 1 prompt |
+| 2 | Logic | The rules behind all 31 tests in the 8 logic files. Done when all 31 pass and none is skipped | Done, green at ccc4990 after 1 prompt |
+| 2b | The hand-over | Tests 32 to 34 red, then `Game.swap`, `Enemies.collide`, `Game.update` and `Game.respawn` changed so the incoming kid arrives where the outgoing one stood and a hurt hand-over is not instantly fatal. Done when all 34 pass | Done, red and green at 1bd5ec8 in 1 prompt |
 | 3 | Shell | `index.html`, `src/render.js`, `src/input.js` and the 240 by 20 `src/leveldata.js`. Done when the level can be played start to finish by double-clicking the page, with every test still green | Not started |
 | 4 | Play and review fixes | What play and review turn up, each fixed test-first with a new red test against the previous commit | Not started |
 
@@ -448,9 +448,9 @@ Tests 32 to 34 are red and green in 1 commit, so their red column names the comm
 | 29 the end marker sets the win state | 04dfc91 | expected true, actual false | ccc4990 | PASS |
 | 30 input stops once the level is won | 04dfc91 | expected true, actual false | ccc4990 | PASS |
 | 31 a long run keeps the arrays bounded | 04dfc91 | expected true, actual false | ccc4990 | PASS |
-| 32 the incoming kid arrives on the spot | ccc4990 | expected 98, actual 0 | | PASS |
-| 33 a hurt hands over with immunity | ccc4990 | expected 1000, actual 0 | | PASS |
-| 34 immunity expires and the next touch costs | ccc4990 | expected true, actual false | | PASS |
+| 32 the incoming kid arrives on the spot | ccc4990 | expected 98, actual 0 | 1bd5ec8 | PASS |
+| 33 a hurt hands over with immunity | ccc4990 | expected 1000, actual 0 | 1bd5ec8 | PASS |
+| 34 immunity expires and the next touch costs | ccc4990 | expected true, actual false | 1bd5ec8 | PASS |
 
 **Not verified:** the game has not been played. The 4 shell files do not exist, so nothing under Presentation or Input has been shown to work, the level is not known to be completable, and the frame rate is unmeasured. The runner mechanism itself was proven on a scratch probe on 2026-12-08, recorded under Design decisions, which is not evidence for any test in this table.
 **Test report:** there is no CI for this repository. The local run of `cscript //Nologo tests\run-tests.js` at the final commit stands in for it.
