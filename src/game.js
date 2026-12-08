@@ -2,7 +2,15 @@ var Game = {};
 
 Game.swap = function (state) {
   var other = state.active === "emmy" ? "javi" : "emmy";
-  if (state.kids[other].alive) {
+  var outgoing = state.kids[state.active];
+  var incoming = state.kids[other];
+  if (incoming.alive) {
+    incoming.x = outgoing.x + outgoing.width / 2 - incoming.width / 2;
+    incoming.y = outgoing.y + outgoing.height - incoming.height;
+    incoming.facing = outgoing.facing;
+    incoming.vy = outgoing.vy;
+    incoming.onGround = outgoing.onGround;
+    incoming.vx = 0;
     state.active = other;
   }
   return state.active;
@@ -43,6 +51,7 @@ Game.respawn = function (state) {
   kid.alive = true;
   state.active = "emmy";
   state.ball = null;
+  state.invulnMs = Config.invulnMs;
   for (i = 0; i < state.enemies.length; i += 1) {
     state.enemies[i].annoyedMs = 0;
   }
@@ -57,6 +66,7 @@ Game.update = function (state, input, elapsedMs) {
     return false;
   }
   Abilities.updateStuns(state, elapsedMs);
+  state.invulnMs = Math.max(0, state.invulnMs - elapsedMs);
   Abilities.updateBall(state, state.grid, elapsedMs);
   for (i = 0; i < state.enemies.length; i += 1) {
     if (state.enemies[i].alive) {

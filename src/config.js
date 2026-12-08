@@ -20,6 +20,7 @@ var Config = {
     height: 34
   },
   stompBounce: 520,
+  invulnMs: 1000,
   screamRadius: 120,
   stunMs: 3000,
   screamCooldownMs: 4000,

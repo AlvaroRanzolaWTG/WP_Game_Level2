@@ -34,7 +34,11 @@ Enemies.collide = function (state, index) {
     kid.vy = -Config.stompBounce;
     return "stomp";
   }
+  if (state.invulnMs > 0) {
+    return "none";
+  }
   kid.alive = false;
   Game.swap(state);
+  state.invulnMs = Config.invulnMs;
   return "hurt";
 };

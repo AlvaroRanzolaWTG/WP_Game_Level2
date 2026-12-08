@@ -87,7 +87,8 @@ function makeState() {
     ball: null,
     respawn: null,
     won: false,
-    screamCooldownMs: 0
+    screamCooldownMs: 0,
+    invulnMs: 0
   };
 }
 
@@ -376,4 +377,52 @@ registerTest("Game.update keeps state arrays bounded during a long run", functio
   assertEqual(true, lastResult, "last update result");
   assertEqual(1, state.enemies.length, "enemy array length");
   assertEqual(1, state.apples.length, "apple array length");
+});
+
+registerTest("Game.swap brings the incoming kid to the outgoing kid without immunity", function () {
+  var state = makeState();
+  var emmy = state.kids.emmy;
+  var javi = state.kids.javi;
+  var result;
+  emmy.x = 100;
+  emmy.y = 36;
+  emmy.facing = -1;
+  result = Game.swap(state);
+  assertEqual(98, javi.x, "Javi x");
+  assertEqual(30, javi.y, "Javi y");
+  assertEqual(-1, javi.facing, "Javi facing");
+  assertEqual("javi", result, "swap result");
+  assertEqual(0, state.invulnMs, "immunity");
+});
+
+registerTest("Enemies.collide hands over on the spot and grants immunity", function () {
+  var state = makeState();
+  var enemy = makeEnemy(100, 40);
+  var result;
+  state.kids.emmy.x = 100;
+  state.kids.emmy.y = 36;
+  enemy.vx = 0;
+  state.enemies.push(enemy);
+  result = Enemies.collide(state, 0);
+  assertEqual(1000, state.invulnMs, "immunity");
+  assertEqual("hurt", result, "collision result");
+  assertEqual("javi", state.active, "active kid");
+  assertEqual(98, state.kids.javi.x, "Javi x");
+  assertEqual(false, state.kids.emmy.alive, "Emmy alive");
+});
+
+registerTest("Game.update expires immunity and the next touch costs a kid", function () {
+  var state = makeState();
+  var enemy = makeEnemy(100, 40);
+  state.kids.emmy.x = 100;
+  state.kids.emmy.y = 36;
+  enemy.vx = 0;
+  state.enemies.push(enemy);
+  state.invulnMs = 50;
+  Game.update(state, {}, 25);
+  assertEqual(true, state.kids.emmy.alive, "Emmy alive during immunity");
+  assertEqual(25, state.invulnMs, "remaining immunity");
+  Game.update(state, {}, 25);
+  assertEqual(false, state.kids.emmy.alive, "Emmy alive after immunity");
+  assertEqual("javi", state.active, "active kid");
 });
