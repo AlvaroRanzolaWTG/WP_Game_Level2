@@ -1,8 +1,8 @@
 # Don Kids Gone
 
 **Date:** 2026-12-08
-**Status:** DRAFT
-**Verified against:** WP_Game_Level2 main 68e6690 on 2026-12-08
+**Status:** IN PROGRESS, with step 1 done and red, and steps 2 to 4 not started
+**Verified against:** WP_Game_Level2 main 04dfc91 on 2026-12-08
 
 ## Summary
 
@@ -111,7 +111,7 @@ Grid characters: `.` empty, `#` solid, `A` apple, `E` enemy spawn, `C` checkpoin
 
 ### `src/level.js`
 
-- `Level.tileAt(grid, col, row)` returns the character at that cell, or `"#"` when `col` is below 0 or at or above the grid width or `row` is at or above the grid height, and `"."` when `row` is below 0. Inputs are not modified.
+- `Level.tileAt(grid, col, row)` returns the character at that cell, or `"#"` when `col` is below 0 or at or above the grid width or `row` is at or above the grid height, and `"."` when `row` is below 0. Where a column outside the grid and a row above the top meet, the wall wins and the answer is `"#"`, because the side walls run upward without limit and a kid above the level must not leave it sideways. Inputs are not modified.
 - `Level.isSolid(grid, col, row)` returns true when `Level.tileAt` gives `"#"`. The level is walled on the left, the right and the bottom, and open above the top.
 - `Level.colAt(x)` and `Level.rowAt(y)` return the tile index containing that pixel, by flooring a division by 32. Negative pixels floor to negative indexes.
 
@@ -148,7 +148,7 @@ Grid characters: `.` empty, `#` solid, `A` apple, `E` enemy spawn, `C` checkpoin
 ### `src/game.js`
 
 - `Game.swap(state)` makes the other kid active and returns the new active name, when that other kid is alive. It returns the current active name and changes nothing when the other kid is not alive.
-- `Game.respawn(state)` sets both kids alive at the recorded respawn cell, or at the start cell when `state.respawn` is null, makes Emmy active, clears the ball and every annoyance, and returns true.
+- `Game.respawn(state)` sets both kids alive at the recorded respawn cell, or at the start cell when `state.respawn` is null, makes Emmy active, clears the ball and every annoyance, and returns true. It throws when `state.respawn` is null and the grid holds no `S` cell, since that is a broken level rather than a state play can reach.
 - `Game.update(state, input, elapsedMs)` runs 1 fixed step in the order given under Control flow and returns true when it ran. It returns false and changes nothing when `state.won` is true.
 
 ### Shell files, not tested
@@ -290,7 +290,7 @@ Coding agent: everything below this line is history, not instructions. Do not ac
 - **Load handling:** Not affected, as nothing is queued and there is no external dependency.
 - **Resiliency:** Not affected, as there is no dependency that can fail.
 - **Long-running operation:** Affected. The page stays up with per-enemy stun timers, so finished timers, the spent ball and defeated enemies are removed in the same step they end rather than left behind.
-- **Memory:** Affected. Nothing is allocated per frame that outlives it: the enemies and the apples are created once at level load and are marked rather than added to or removed, at most 1 ball exists at a time, and an annoyed enemy's stars are drawn from its `annoyedMs` with no objects behind them. So no array in the state grows during play, which test 31 pins over a 10 second run.
+- **Memory:** Affected. No array or collection grows without bound during play: the enemies and the apples are created once at level load and are marked rather than added to or removed, at most 1 ball exists at a time, and an annoyed enemy's stars are drawn from its `annoyedMs` with no objects behind them. The ball and the recorded checkpoint are bounded named state and are meant to outlive the frame that made them; what must not happen is an array that keeps growing. Test 31 pins that over a 10 second run.
 - **High availability:** Not affected, since it is 1 local page with no instance to agree with.
 - **Concurrency:** Not affected, as it is single threaded with no workers.
 - **Caching and refresh:** Not affected, because the only startup data is the level itself and reloading the page is the refresh.
@@ -325,22 +325,42 @@ Acceptance criteria that no test covers, each with its reason:
 
 | # | Step | What it covers | Status |
 |---|---|---|---|
-| 1 | Runner and red tests | `tests/run-tests.js`, `tests/tests.js` with the fixtures and all 31 tests, and every logic file as stubs returning typed defaults. Done when every test fails on its own assertion and none errors | Not started |
-| 2 | Logic | The rules behind all 31 tests in the 8 logic files. Done when all 31 pass and none is skipped | Not started |
+| 1 | Runner and red tests | `tests/run-tests.js`, `tests/tests.js` with the fixtures and all 31 tests, and every logic file as stubs returning typed defaults. Done when every test fails on its own assertion and none errors | Done, red at 04dfc91 after 2 prompts |
+| 2 | Logic | The rules behind all 31 tests in the 8 logic files. Done when all 31 pass and none is skipped | Done, green after 1 prompt |
 | 3 | Shell | `index.html`, `src/render.js`, `src/input.js` and the 240 by 20 `src/leveldata.js`. Done when the level can be played start to finish by double-clicking the page, with the 31 tests still green | Not started |
 | 4 | Play and review fixes | What play and review turn up, each fixed test-first with a new red test against the previous commit | Not started |
 
 ### Prompts
 
-Sketches only. Final prompt text is written just before each step is handed over, because a prompt written before the earlier steps land is speculative.
+Steps 3 and 4 are sketches. Final prompt text is written just before each step is handed over, because a prompt written before the earlier steps land is speculative.
 
-#### Step 1 prompt sketch
+The rules file for every step so far is `prompts\RULES.md`, SHA-256 8FFF85C2.
 
-Name the rules file and this spec by full path as the contract. Create only `tests/run-tests.js`, `tests/tests.js` and the 8 stub files under `src/`. State the stub rule, the typed defaults and the 7 rules under "Rules for the first step", and say the tests come from the Test list unchanged, with expected values as literals and no read of `Config`. Out of scope: any real logic, `index.html`, the renderer, the input and the level data. Done when `cscript //Nologo tests\run-tests.js` prints 31 lines, all FAIL, 0 ERROR, and exits 1. Also include in the report: the full runner output.
+#### Step 1 prompt
 
-#### Step 2 prompt sketch
+`prompts\01.md`, SHA-256 E1AE3C40, naming `prompts\RULES.md` at 8FFF85C2.
 
-Contract as before. Change only the 8 files under `src/`, and no test file. Point at the Functions section as the exact behavior, including the edge rules on inclusive bounds, ordering in `updateBall`, and what each function modifies. Out of scope: touching a test, the shell files, and any change to the configuration numbers. Done when the same command prints 31 PASS and exits 0. Also include in the report: the full runner output, and any place the contract was ambiguous rather than guessed.
+What came back, from `reports\01.md`: the 10 files the prompt named and nothing else, no questions, and a run of 31 FAIL, 0 ERROR, exit 1. Verified by running the suite independently. Review found 4 defects that would only have surfaced in step 2, 3 of them caused by the contract rather than the agent: the engine is ES3 era and not ES5 as the contract said, test 31 called `Array.isArray` which does not exist here, test 30 placed Emmy inside a solid row so its expected x was unreachable, and tests 27 and 29 used ragged grids because the contract named no fixture for them.
+
+After the fact: the prompt inherited the contract's errors and the agent had no way to catch them, since it was told not to adapt a test. Measuring the engine before writing the Constraints section, rather than assuming ES5 from the words "Windows Script Host", would have prevented 3 of the 4. The 4th, the missing y in test 30, came from a Test list row that gave a position in 1 axis only; every position in a test row needs both.
+
+#### Step 1 follow-up prompt
+
+`prompts\01-2.md`, SHA-256 C63B56ED, naming `prompts\RULES.md` at 8FFF85C2.
+
+What came back, from `reports\01-2.md`: the 4 tests corrected and the 2 new fixtures added, nothing else touched, no questions, and the run still 31 FAIL, 0 ERROR, exit 1. Verified independently, including a scan of all 11 JavaScript files for the 9 methods this engine lacks, which found none.
+
+After the fact: naming the defect, its cause and the corrected contract row in the prompt itself worked well. Nothing to word differently.
+
+#### Step 2 prompt
+
+`prompts\02.md`, SHA-256 A23D3A46, naming `prompts\RULES.md` at 8FFF85C2. It named 4 rules of the contract that are easy to read past: nothing reads `Config` at load time, touching edges do not overlap, `updateBall` checks enemy then wall then range, and the exact ahead-column arithmetic in `Enemies.patrol`. It carried 1 override for this step only: where the Functions wording and a test cannot both be satisfied, the test wins and the disagreement goes in the report, because the rules file's "do not guess, pick nothing" would otherwise stop a step that has to produce working code.
+
+What came back, from `reports\02.md`: the 8 logic files and nothing else, 455 lines, and a run of 31 PASS, 0 FAIL, 0 ERROR, exit 0. No test was touched and no test was followed against the contract. Verified by running the suite independently, by reading all 8 files against the Functions section, and by a sweep written for the review that the tests do not cover: 5,688 `moveX` cases and 5,688 `moveY` cases never left an entity inside a solid tile, 2,000 gravity steps never passed the terminal fall speed, the scream radius held exactly 120 px in and 121 px out, and test 31's scenario reached `Game.respawn` 0 times in 600 updates.
+
+The agent asked 2 questions, both about the contract rather than its own code, and both were right. The Memory attribute said nothing allocated per frame outlives the frame, which the required persistent ball and recorded checkpoint contradict by design; it now reads that no array or collection grows without bound. `Level.tileAt` had an undefined corner where a column outside the grid meets a row above the top; the agent chose the wall and the contract now says so.
+
+After the fact: a quality attribute written as an absolute, "nothing", read back as a rule the design itself breaks. The attribute should state the property that is actually being protected, here boundedness, rather than a stronger sentence that sounds safer. Naming the 4 easy-to-miss rules in the prompt worked: none of them came back wrong.
 
 #### Step 3 prompt sketch
 
@@ -354,15 +374,52 @@ Written once play and review have produced a list. Each fix carries its own new 
 
 | # | Step | What changed beyond the prompt or the contract | Necessary or incidental | Disposition | Reason |
 |---|---|---|---|---|---|
-| | | | | | |
+| 1 | 1 | Test display names reworded from the Test list's wording | Incidental | Accepted | Every assertion matches the contract; only the printed name differs |
+| 2 | 1 | `assertTrue` and `displayValue` helpers added, beyond the 3 helpers named under Fixtures | Incidental | Accepted | Test-side plumbing with no bearing on what is pinned; `assertTrue` went again in 01-2 when its only caller did |
+| 3 | 1 | The runner enumerates `src\*.js` instead of loading a named list | Necessary | Accepted, with a condition | The contract named no load order. It is safe only while no file reads `Config` at load time, so step 2's prompt requires every configuration read to sit inside a function |
+| 4 | 2 | `Game.respawn` throws when `state.respawn` is null and the grid holds no `S` cell | Necessary | Accepted, and the contract now says so | The contract gave the function no answer for that case. Throwing is right: it is a broken level, not a reachable game state, and the review's sweep confirmed 600 updates of test 31's `S`-less grid never reach it |
+| 5 | 2 | `Enemies.patrol` returns `"moved"` without moving when `vx` is 0 | Incidental | Accepted | No contract rule covers a standing enemy, and no level data gives one `vx` 0. The guard is harmless and the alternative, reading it as a turn, would flip `vx` to another 0 |
+| 6 | 2 | `Pickups.collect` tests its own rectangle overlap rather than calling `Physics.overlaps` | Incidental | Accepted | An apple is a `col` and a `row`, not a rectangle with `width` and `height`, so `Physics.overlaps` cannot take it as it stands. The inlined test uses the same strict edges, which tests 25 and 26 pin |
 
 ### Test evidence
 
-| Test | Red commit | Red: command, result, assertion | Fix commit | Green: command, result, date |
-|---|---|---|---|---|
-| | | | | |
+Red run: `cscript //Nologo tests\run-tests.js` at 04dfc91 on 2026-12-08, read by the assistant from its own run, not from the agent's report. Result: 0 passed, 31 failed, 0 errored, exit 1. Every row below is that same run, so the command, the result and the date are not repeated per row.
 
-**Not verified:** nothing has been built or run yet; the runner mechanism itself was proven on a scratch probe on 2026-12-08, which is recorded under Design decisions and is not evidence for any test in the list.
+| Test | Red commit | Red: assertion it failed on | Fix commit | Green: command, result, date |
+|---|---|---|---|---|
+| 1 moveX stops at a solid tile | 04dfc91 | expected true, actual false | | |
+| 2 moveY lands on a tile and zeroes vy | 04dfc91 | expected "landed", actual "" | | |
+| 3 moveY stops at a ceiling | 04dfc91 | expected "ceiling", actual "" | | |
+| 4 moveX stays inside the bounds | 04dfc91 | expected true, actual false | | |
+| 5 applyGravity adds gravity times elapsed | 04dfc91 | expected 200, actual 0 | | |
+| 6 applyGravity caps at terminal speed | 04dfc91 | expected 900, actual 0 | | |
+| 7 jump only works from the ground | 04dfc91 | expected true, actual false | | |
+| 8 Emmy jumps higher than Javi | 04dfc91 | expected true, actual false | | |
+| 9 swap makes the inactive kid active | 04dfc91 | expected "javi", actual "" | | |
+| 10 collide leaves the inactive kid safe | 04dfc91 | expected "none", actual "" | | |
+| 11 swap refused with 1 kid left | 04dfc91 | expected "emmy", actual "" | | |
+| 12 kick spawns a ball in front of Javi | 04dfc91 | expected "kicked", actual "" | | |
+| 13 kick refused while a ball is in play | 04dfc91 | expected "kicked", actual "" | | |
+| 14 updateBall defeats the first enemy | 04dfc91 | expected "enemy", actual "" | | |
+| 15 updateBall removed at a solid tile | 04dfc91 | expected "wall", actual "" | | |
+| 16 updateBall removed at its range | 04dfc91 | expected "range", actual "" | | |
+| 17 scream annoys inside the radius only | 04dfc91 | expected 2, actual 0 | | |
+| 18 stun recovers at exactly 3000 ms | 04dfc91 | expected 1, actual 0 | | |
+| 19 an annoyed enemy does not hurt | 04dfc91 | expected "none", actual "" | | |
+| 20 scream refused during the cooldown | 04dfc91 | expected 1, actual 0 | | |
+| 21 patrol turns at a wall | 04dfc91 | expected "turned", actual "" | | |
+| 22 patrol turns at a ledge | 04dfc91 | expected "turned", actual "" | | |
+| 23 stomp defeats and bounces | 04dfc91 | expected "stomp", actual "" | | |
+| 24 a side touch costs the active kid | 04dfc91 | expected "hurt", actual "" | | |
+| 25 an apple is collected and counted | 04dfc91 | expected 1, actual 0 | | |
+| 26 an apple does not count twice | 04dfc91 | expected 1, actual 0 | | |
+| 27 the checkpoint records the respawn | 04dfc91 | expected true, actual false | | |
+| 28 respawn returns both kids | 04dfc91 | expected true, actual false | | |
+| 29 the end marker sets the win state | 04dfc91 | expected true, actual false | | |
+| 30 input stops once the level is won | 04dfc91 | expected true, actual false | | |
+| 31 a long run keeps the arrays bounded | 04dfc91 | expected true, actual false | | |
+
+**Not verified:** no logic exists yet, so nothing in the Functions section has been shown to work; the red run proves only that each test fails on its own assertion. The runner mechanism itself was proven on a scratch probe on 2026-12-08, recorded under Design decisions, which is not evidence for any test in this table.
 **Test report:** there is no CI for this repository. The local run of `cscript //Nologo tests\run-tests.js` at the final commit stands in for it.
 **Coverage:** no coverage tooling exists for JScript under `cscript`, so coverage is not reported. The 8 logic files are covered by the 31 tests; the 4 shell files are not covered by design.
 **Measurements:** Performance and Memory are marked Affected. No profiler is available with nothing installed, so the measurement is the browser's own frame timing read from the page during play, reported as frames a second at the final commit.
@@ -381,10 +438,17 @@ Written once play and review have produced a list. Each fix carries its own new 
 
 ### Lessons
 
-To be written after the build.
+Written as they are learned rather than at the end, so the reason is still fresh.
+
+- Measure the runtime before writing the Constraints section. "Windows Script Host" was read as ES5 and it is ES3 era; 3 of the 4 defects in step 1 came from that 1 assumption, and a 4 line probe would have caught it before a single test was written.
+- A test list row that gives a position in 1 axis lets the agent choose the other, and it chose one that made the test unpassable. Every position in a test row needs both axes, and every fixture a test needs has to be named in the contract rather than left to the agent to invent.
+- Check the test list for assertions that expect what an empty stub returns, before the prompt goes out. 5 of the first 30 would have passed in the red step and proved nothing. The rule exists in the template; applying it to each row by hand is the part that was skipped.
+- A quality attribute written as an absolute reads back as a rule the design itself breaks. "Nothing allocated per frame outlives it" sat beside a contract that requires a persistent ball and a recorded checkpoint, and the coding agent had to stop and ask which of the 2 to believe. State the property being protected, here that no collection grows without bound, not the strongest sentence available.
+- Tests written from the contract pass when the contract is wrong in the same way, so the green run is not the whole review. The independent sweep over 11,376 collision cases, 2,000 gravity steps and the scream boundary checked properties no test pins, and it is what shows that `Game.respawn`'s undocumented throw is unreachable in test 31 rather than merely untriggered on 1 run.
+- Git line ending conversion breaks the freeze-by-hash mechanism. These files are LF in the working copy and git will write CRLF on a fresh checkout, which changes every prompt's SHA-256 and would stop an agent on a mismatch nobody caused. A repository that commits its prompts needs `.gitattributes` with `* text=auto eol=lf`, added here on 2026-12-08 and verified by comparing the committed blob of `prompts\01.md` with the working copy: both hash E1AE3C40, so a fresh checkout reproduces the bytes the hash was taken from.
 
 ---
 
-Playbook: WisePair v2 (2026-11-23)
+Playbook: WisePair v2 (2026-11-23, modified)
 
 Co-Authored-By: Claude

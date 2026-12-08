@@ -1,2 +1,35 @@
-var Config = {};
-// Step 2 fills this from the Configuration table.
+var Config = {
+  tileSize: 32,
+  canvasWidth: 960,
+  canvasHeight: 540,
+  levelCols: 240,
+  levelRows: 20,
+  stepMs: 1000 / 60,
+  gravity: 2000,
+  terminalFallSpeed: 900,
+  emmy: {
+    runSpeed: 240,
+    jumpSpeed: 720,
+    width: 20,
+    height: 28
+  },
+  javi: {
+    runSpeed: 190,
+    jumpSpeed: 620,
+    width: 24,
+    height: 34
+  },
+  stompBounce: 520,
+  screamRadius: 120,
+  stunMs: 3000,
+  screamCooldownMs: 4000,
+  ballSpeed: 420,
+  ballRange: 400,
+  ballSize: 16,
+  enemySpeed: 70,
+  enemyWidth: 24,
+  enemyHeight: 24,
+  appleCount: 30,
+  starsPerEnemy: 3,
+  starOrbitMs: 1200
+};
