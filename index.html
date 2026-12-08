@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Don Kids Gone</title>
+  <style>
+    body { margin: 0; background: #081c15; }
+    canvas { display: block; margin: 0 auto; }
+  </style>
+</head>
+<body>
+  <canvas id="game" width="960" height="540"></canvas>
+  <script src="src/config.js"></script>
+  <script src="src/level.js"></script>
+  <script src="src/physics.js"></script>
+  <script src="src/kids.js"></script>
+  <script src="src/abilities.js"></script>
+  <script src="src/enemies.js"></script>
+  <script src="src/pickups.js"></script>
+  <script src="src/game.js"></script>
+  <script src="src/leveldata.js"></script>
+  <script src="src/render.js"></script>
+  <script src="src/input.js"></script>
+  <script>
+    var canvas = document.getElementById("game");
+    var ctx = canvas.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    var state = LevelData.buildState();
+    Input.attach(window);
+    var previous = null;
+    var accumulator = 0;
+    function frame(timestamp) {
+      if (previous !== null) {
+        accumulator += Math.min(timestamp - previous, 250);
+      }
+      previous = timestamp;
+      while (accumulator >= Config.stepMs) {
+        Game.update(state, Input.read(), Config.stepMs);
+        accumulator -= Config.stepMs;
+      }
+      Render.draw(ctx, state);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 # Don Kids Gone
 
 **Date:** 2026-12-08
-**Status:** IN PROGRESS, with steps 1, 2 and 2b done and green, and steps 3 and 4 not started
+**Status:** IN PROGRESS, with steps 1, 2, 2b and 3 done, the level proved completable and seen running but not yet played by a human, and step 4 not started
 **Verified against:** WP_Game_Level2 main ccc4990 on 2026-12-08
 
 ## Summary
@@ -341,7 +341,7 @@ Acceptance criteria that no test covers, each with its reason:
 | 1 | Runner and red tests | `tests/run-tests.js`, `tests/tests.js` with the fixtures and all 31 tests, and every logic file as stubs returning typed defaults. Done when every test fails on its own assertion and none errors | Done, red at 04dfc91 after 2 prompts |
 | 2 | Logic | The rules behind all 31 tests in the 8 logic files. Done when all 31 pass and none is skipped | Done, green at ccc4990 after 1 prompt |
 | 2b | The hand-over | Tests 32 to 34 red, then `Game.swap`, `Enemies.collide`, `Game.update` and `Game.respawn` changed so the incoming kid arrives where the outgoing one stood and a hurt hand-over is not instantly fatal. Done when all 34 pass | Done, red and green at 1bd5ec8 in 1 prompt |
-| 3 | Shell | `index.html`, `src/render.js`, `src/input.js` and the 240 by 20 `src/leveldata.js`. Done when the level can be played start to finish by double-clicking the page, with every test still green | Not started |
+| 3 | Shell | `index.html`, `src/render.js`, `src/input.js` and the 240 by 20 `src/leveldata.js`. Done when the level can be played start to finish by double-clicking the page, with every test still green | Done and reviewed at 1 prompt, not yet played |
 | 4 | Play and review fixes | What play and review turn up, each fixed test-first with a new red test against the previous commit | Not started |
 
 ### Prompts
@@ -392,6 +392,14 @@ Writing it was a review pass in its own right and it found 4 things, 3 of them c
 
 The prompt pins what the agent cannot see: the camera transform, what is drawn from the state rather than the grid, the art the Presentation section never named, the edge-triggered keys, and the level as 12 numbered rules with 2 scripts that measure the grid it produces. Whether the level is worth playing is left to a human, and the prompt says so.
 
+What came back, from `reports\03.md`: the 4 new files and nothing else, no file modified, and both check scripts clean. Verified here by running all 3 of the step's checks independently: 34 tests still green, so the 3 new files load in the ES3 era engine; the grid is 20 rows of 240 with 30 apples, 9 enemies and 1 each of `S`, `C` and `X` at columns 2, 120 and 237, row 19 solid and rows 0 to 7 empty; and the scan for absent methods prints nothing.
+
+The level was then proved rather than read. A reachability prover written for the review walks the grid as a graph of standing positions, 1 per kid, using the measured 123 px and 91 px rises and the column reach that follows from them. Every move it allows is one the real jump clears with room, so it under-reports: Javi reaches the checkpoint and the end, which means the level can be finished by the more limited kid, and Emmy reaches all 30 apples against Javi's 21, which is the 9 apples behind the 3 Emmy-only pockets. Its 3 self-test levels with known answers come out right, which matters because the first 3 test levels it disagreed with were all wrong themselves.
+
+The page was then run. The Browser pane serves a local file as a `data:` snapshot, where the 11 relative script tags cannot resolve, so the repository was served over a loopback socket from a 40 line PowerShell script, which needs nothing installed. All 12 requests were served with no file missing, the first frame drew the ground, the grass line, 3 apples, Emmy and the head-up display, and the console stayed empty. Synthetic key events then measured the parts most likely to be subtly wrong: 1 held press of Space gave exactly 1 jump over 48 steps, 1 held Shift gave exactly 1 swap over 30 steps, and after that swap Javi's centre and bottom edge matched Emmy's to the pixel, which is step 2b working in the real game rather than in a test. `state.invulnMs` read 0 rather than NaN, so `buildState` sets it.
+
+After the fact: the prompt's 2 check scripts did the work they were written for, and the structural evidence they produce is worth more than the agent's prose. What they cannot do is look, which is where both findings came from: 1 from reading the renderer and confirming it on screen, 1 from working the tunnel's entrance through the physics by hand.
+
 #### Step 4 prompt sketch
 
 Written once play and review have produced a list. Each fix carries its own new test, proven red against the previous commit first.
@@ -406,6 +414,8 @@ Written once play and review have produced a list. Each fix carries its own new 
 | 4 | 2 | `Game.respawn` throws when `state.respawn` is null and the grid holds no `S` cell | Necessary | Accepted, and the contract now says so | The contract gave the function no answer for that case. Throwing is right: it is a broken level, not a reachable game state, and the review's sweep confirmed 600 updates of test 31's `S`-less grid never reach it |
 | 5 | 2 | `Enemies.patrol` returns `"moved"` without moving when `vx` is 0 | Incidental | Accepted | No contract rule covers a standing enemy, and no level data gives one `vx` 0. The guard is harmless and the alternative, reading it as a turn, would flip `vx` to another 0 |
 | 6 | 2 | `Pickups.collect` tests its own rectangle overlap rather than calling `Physics.overlaps` | Incidental | Accepted | An apple is a `col` and a `row`, not a rectangle with `width` and `height`, so `Physics.overlaps` cannot take it as it stands. The inlined test uses the same strict edges, which tests 25 and 26 pin |
+| 7 | 3 | `src\leveldata.js` compares grid characters with single quotes, against the Code style rule of double quotes | Necessary | Accepted, and reported before it was asked about | The step's own grid check matches any double-quoted run of grid characters, so `"S"` would have counted as a 1 character row and broken the length line. The agent chose the deviation to keep the check honest and said so. The better fix is a tighter check, `"([.#AECSX]{8,})"`, after which the quotes can go back |
+| 8 | 3 | `Input.read` is defined inside `Input.attach` rather than beside it, so it does not exist until the page attaches | Incidental | Accepted | The contract lists both on the namespace and `index.html` attaches before the first frame, so nothing is broken. It is the closure holding the key state, which is reasonable, and the shell has no test to care |
 
 ### Test evidence
 
@@ -452,7 +462,7 @@ Tests 32 to 34 are red and green in 1 commit, so their red column names the comm
 | 33 a hurt hands over with immunity | ccc4990 | expected 1000, actual 0 | 1bd5ec8 | PASS |
 | 34 immunity expires and the next touch costs | ccc4990 | expected true, actual false | 1bd5ec8 | PASS |
 
-**Not verified:** the game has not been played. The 4 shell files do not exist, so nothing under Presentation or Input has been shown to work, the level is not known to be completable, and the frame rate is unmeasured. The runner mechanism itself was proven on a scratch probe on 2026-12-08, recorded under Design decisions, which is not evidence for any test in this table.
+**Not verified:** the game has not been played by a human, which is the only test of the criterion that it be easy and enjoyable, and it has not been opened by double-clicking the page, which is the acceptance criterion for running with nothing installed. What has been shown is narrower: the first frame draws, the console stays empty, 1 held key press gives exactly 1 jump and 1 swap, and a prover that under-reports what a kid can do finds the end and all 30 apples reachable. The frame rate is unmeasured. The runner mechanism itself was proven on a scratch probe on 2026-12-08, recorded under Design decisions, which is not evidence for any test in this table.
 **Test report:** there is no CI for this repository. The local run of `cscript //Nologo tests\run-tests.js` at the final commit stands in for it.
 **Coverage:** no coverage tooling exists for JScript under `cscript`, so coverage is not reported. The 8 logic files are covered by the 34 tests; the 4 shell files are not covered by design.
 **Measurements:** Performance and Memory are marked Affected. No profiler is available with nothing installed, so the measurement is the browser's own frame timing read from the page during play, reported as frames a second at the final commit.
@@ -469,6 +479,8 @@ Tests 32 to 34 are red and green in 1 commit, so their red column names the comm
 |---|---|---|---|
 | 1 | `Game.swap` left the partner wherever it was last, and `Enemies.collide` calls it when the active kid is hurt, so losing Emmy at column 100 handed the player Javi standing at the start with the camera snapped back there | Review, while writing the step 3 prompt. No test covered it: tests 9 and 11 pin the returned name only | Fixed in step 2b, tests 32 and 33 |
 | 2 | Placing the incoming kid where the other fell drops it inside the enemy that just hit, so the second kid dies on the next step and 1 touch costs both. Found as a consequence of fixing bug 1, before it was written | Review, by working the fix through `Game.update`'s order | Fixed in step 2b with `invulnMs`, tests 33 and 34 |
+| 3 | A solid tile gets its grass cap only when the cell above is exactly `.`, so every tile under an apple, an enemy or a marker is drawn bare. With 30 apples mostly on the ground, the grass line carries a brown notch under each one | Review, read in `src/render.js` and then seen on screen | Open, for step 4. The fix is `!== "#"` in place of `=== "."` |
+| 4 | The Emmy-only tunnel sits on a platform 3 tiles up with its ceiling 1 tile above that, so entering it means crossing into the tunnel column with her head inside a 4 px band, roughly 5 frames wide, as she falls back from the ceiling she has just hit. It is enterable and it is fiddly, against a brief that asks for easy | Review, worked through `Physics.moveX` and `moveY` by hand after the agent flagged the clearance | Open, for step 4. Moving the tunnel down to the main surface, row 17 with row 16 solid, makes it a pocket Emmy walks into |
 
 ### Lessons
 
