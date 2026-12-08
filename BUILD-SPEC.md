@@ -1,0 +1,390 @@
+# Don Kids Gone
+
+**Date:** 2026-12-08
+**Status:** DRAFT
+**Verified against:** WP_Game_Level2 main 68e6690 on 2026-12-08
+
+## Summary
+
+Don Kids Gone is a single level 2D side-scrolling platformer in the spirit of Donkey Kong Country, built as a browser page that opens with nothing installed. Two children take the Kongs' roles: Emmy, small with blonde curly hair and blue eyes, is quick and jumps high; Javi, a tall strong teen with dark hair and brown eyes, is slower but breaks what Emmy cannot. One is active at a time and the player swaps between them. Javi kicks a soccer ball that defeats enemies; Emmy screams and leaves an enemy annoyed for 3 seconds, with stars circling its head. The goal is to cross one jungle level and take back a stolen stash of apples, collecting apples on the way. The architecture splits the rules of the game, which are plain scripts with no canvas and no DOM, from a thin shell that draws and reads the keyboard, so the rules can be tested from a command line on a machine with no Node and no Python. It is an original homage: no Nintendo names, art, sound or assets.
+
+This file has 2 parts. Everything from Constraints to Code style is the contract: the architecture, the functions in each component, and the exact behavior the tests check. If something there is ambiguous, ask rather than guess. The Build record at the end is the history of how it was built.
+
+## Constraints
+
+- It runs by double-clicking `index.html` in this repository, in Edge or Chrome on Windows, with nothing installed, because the acceptance criteria say so and the machine has no Node, no Python and no package manager.
+- No ES modules, no `import` and no `export`, because a page opened from `file://` refuses module scripts. Files load as classic `<script>` tags in order and attach one namespace object each to the global scope.
+- The game logic runs in 2 engines and must satisfy the older one. The browser is modern; the command line runner is Windows Script Host, whose JScript engine is ES3 era, and the same files load in both. Measured on this machine on 2026-12-08, `ScriptEngine 11.0.16384` under `cscript`: `Object.keys`, `Array.isArray`, `Array.prototype.forEach`, `map`, `filter` and `indexOf`, `String.prototype.trim`, `Function.prototype.bind` and `JSON` are all undefined. `Date.now` exists. So the logic files and the tests use `var`, function expressions and indexed `for` loops only, with no array iteration helper, no `Object.keys`, no `JSON`, and none of `let`, `const`, arrow functions, classes or template literals. The shell files, which only the browser loads, may use more, but keeping them to the same style avoids the trap.
+- The logic files never touch `document`, `window`, `canvas` or `Date`. Elapsed milliseconds are passed into every function that needs time, so tests advance the clock themselves and never sleep.
+- No network of any kind, no fonts or images fetched, no build step, no minification.
+- No third party library. The runner is 1 small file written for this build.
+
+## Architecture
+
+### Components
+
+| Component | File | Delivered in step | Responsibility |
+|---|---|---|---|
+| Configuration | `src/config.js` | 2 | Every number the game uses, as one object |
+| Level | `src/level.js` | 2 | The tile grid, tile lookups and solidity |
+| Physics | `src/physics.js` | 2 | Gravity, horizontal and vertical movement against the grid |
+| Kids | `src/kids.js` | 2 | Jumping, and the per-kid differences |
+| Abilities | `src/abilities.js` | 2 | Javi's ball and Emmy's scream, including the stun timers |
+| Enemies | `src/enemies.js` | 2 | Patrol, stomp and the cost of a side touch |
+| Pickups | `src/pickups.js` | 2 | Apples, the checkpoint and the end marker |
+| Game | `src/game.js` | 2 | The state object, swapping, respawning and the single update |
+| Renderer | `src/render.js` | 3 | Drawing the world, the kids, the pickups and the stars |
+| Input | `src/input.js` | 3 | Keyboard to an input object |
+| Page | `index.html` | 3 | The canvas, the script tags in order, the frame loop |
+| Level data | `src/leveldata.js` | 3 | The 240 by 20 grid for the one level |
+| Test runner | `tests/run-tests.js` | 1 | Loads the logic files and the tests under `cscript`, reports PASS, FAIL and ERROR |
+| Tests | `tests/tests.js` | 1 | The fixtures and the 31 tests |
+
+### Control flow
+
+`index.html` loads the configuration, the logic files, the level data, the renderer and the input, in that order, then starts a frame loop on `requestAnimationFrame`. Each frame: `Input.read()` produces an input object, the loop accumulates real elapsed milliseconds and calls `Game.update(state, input, stepMs)` once per fixed step of 1000 / 60 ms, then calls `Render.draw(ctx, state)` once.
+
+`Game.update` runs in this order for one step: `Abilities.updateStuns`, `Abilities.updateBall`, each enemy's `Enemies.patrol`, then the active kid's horizontal move through `Physics.moveX`, `Physics.applyGravity`, the vertical move through `Physics.moveY`, then the action key through `Abilities.kick` or `Abilities.scream`, then `Enemies.collide` for each live enemy, then `Pickups.collect`, `Pickups.checkCheckpoint` and `Pickups.checkEnd`. When no kid is alive it calls `Game.respawn`.
+
+### Dependency rules
+
+- `src/config.js` depends on nothing.
+- `src/level.js`, `src/physics.js`, `src/kids.js`, `src/abilities.js`, `src/enemies.js`, `src/pickups.js` and `src/game.js` may depend on the configuration and on each other, and on nothing else. These are the tested files and they must load under `cscript` with no browser present.
+- `src/render.js`, `src/input.js`, `src/leveldata.js` and `index.html` are the shell. They may depend on the logic. No logic file may depend on them, because the tests never load them.
+- A test asserts a value written in the test or its fixture, never a value read from `Config`, so a wrong number in the configuration shows up as a failing test instead of agreeing with itself.
+
+## Configuration
+
+| Name | Value | Unit |
+|---|---|---|
+| `tileSize` | 32 | px |
+| `canvasWidth` | 960 | px |
+| `canvasHeight` | 540 | px |
+| `levelCols` | 240 | tiles |
+| `levelRows` | 20 | tiles |
+| `stepMs` | 1000 / 60 | ms |
+| `gravity` | 2000 | px per second squared |
+| `terminalFallSpeed` | 900 | px per second |
+| `emmy.runSpeed` | 240 | px per second |
+| `emmy.jumpSpeed` | 720 | px per second |
+| `emmy.width` | 20 | px |
+| `emmy.height` | 28 | px |
+| `javi.runSpeed` | 190 | px per second |
+| `javi.jumpSpeed` | 620 | px per second |
+| `javi.width` | 24 | px |
+| `javi.height` | 34 | px |
+| `stompBounce` | 520 | px per second |
+| `screamRadius` | 120 | px |
+| `stunMs` | 3000 | ms |
+| `screamCooldownMs` | 4000 | ms |
+| `ballSpeed` | 420 | px per second |
+| `ballRange` | 400 | px |
+| `ballSize` | 16 | px |
+| `enemySpeed` | 70 | px per second |
+| `enemyWidth` | 24 | px |
+| `enemyHeight` | 24 | px |
+| `appleCount` | 30 | apples in the level |
+| `starsPerEnemy` | 3 | stars |
+| `starOrbitMs` | 1200 | ms per full circle |
+
+The scream cooldown is deliberately longer than the stun. A cooldown shorter than 3000 ms would let the player re-scream before an enemy recovers and hold it annoyed forever.
+
+Jump heights follow from the numbers: Emmy reaches 720 squared over 2 times 2000, which is 129.6 px, just over 4 tiles; Javi reaches 96.1 px, just over 3 tiles. Any platform Emmy alone can reach must sit between 97 and 129 px above its approach.
+
+## Data shapes
+
+`entity`: `x` and `y` are the top left corner in px, `width` and `height` in px, `vx` and `vy` in px per second, `runSpeed` and `jumpSpeed` in px per second, `onGround` boolean, `facing` 1 for right and -1 for left, `alive` boolean. A kid's own speeds live on the entity, set from the configuration when it is created, so a function reads the kid in front of it rather than the configuration and a test can set them as literals.
+
+`enemy`: an entity, plus `annoyedMs`, the milliseconds of annoyance left, 0 when not annoyed.
+
+`ball`: `x`, `y`, `width`, `height`, `vx`, and `travelled`, the px covered so far.
+
+`apple`: `col`, `row`, and `taken` boolean.
+
+`state`: `kids`, an object with `emmy` and `javi` entities; `active`, the string `"emmy"` or `"javi"`; `grid`, an array of strings; `enemies`, an array of enemy; `ball`, a ball or `null`; `apples`, an array of apple; `applesTaken`, a number; `respawn`, `{col, row}` or `null`; `won`, boolean; `screamCooldownMs`, a number.
+
+`input`: `left`, `right`, `jump`, `swap`, `act`, all booleans.
+
+Grid characters: `.` empty, `#` solid, `A` apple, `E` enemy spawn, `C` checkpoint, `S` start, `X` end marker. Only `#` is solid.
+
+## Functions
+
+### `src/level.js`
+
+- `Level.tileAt(grid, col, row)` returns the character at that cell, or `"#"` when `col` is below 0 or at or above the grid width or `row` is at or above the grid height, and `"."` when `row` is below 0. Inputs are not modified.
+- `Level.isSolid(grid, col, row)` returns true when `Level.tileAt` gives `"#"`. The level is walled on the left, the right and the bottom, and open above the top.
+- `Level.colAt(x)` and `Level.rowAt(y)` return the tile index containing that pixel, by flooring a division by 32. Negative pixels floor to negative indexes.
+
+### `src/physics.js`
+
+- `Physics.moveX(entity, grid, dx)` moves the entity horizontally by `dx` px and resolves against solid tiles. On a collision it places the entity flush against the tile face and returns true; with no collision it adds `dx` and returns false. It modifies `entity.x` only.
+- `Physics.moveY(entity, grid, dy)` moves the entity vertically by `dy` px. Landing on a tile from above places the entity flush on top, sets `vy` to 0, sets `onGround` to true and returns `"landed"`. Hitting a tile from below places it flush under, sets `vy` to 0 and returns `"ceiling"`. Otherwise it adds `dy`, sets `onGround` to false and returns `"none"`. It modifies `entity.y`, `entity.vy` and `entity.onGround`.
+- `Physics.applyGravity(entity, elapsedMs)` adds gravity times elapsed seconds to `vy`, clamps the result to the terminal fall speed, writes it to `entity.vy` and returns it.
+- `Physics.overlaps(a, b)` returns true when 2 rectangles overlap. Edges that only touch do not overlap.
+
+### `src/kids.js`
+
+- `Kids.jump(kid)` sets `vy` to minus `kid.jumpSpeed` and returns true when `onGround` is true; returns false and changes nothing when it is false.
+- `Kids.walk(kid, direction, elapsedMs)` returns the px to move, which is `kid.runSpeed` times elapsed seconds times the direction, and sets `facing` when the direction is not 0. It does not move the kid.
+
+### `src/abilities.js`
+
+- `Abilities.kick(state)` spawns a ball flush against Javi's facing side, moving at the ball speed in that direction with `travelled` 0, and returns `"kicked"`. It returns `"refused"` and changes nothing when the active kid is not Javi or `state.ball` is not null. It returns a word rather than a boolean so that a refusal is distinguishable from an empty stub.
+- `Abilities.updateBall(state, grid, elapsedMs)` moves the ball, adds the distance to `travelled`, and returns `"none"` when it still flies. It returns `"enemy"` and sets that enemy's `alive` to false when it overlaps the first live enemy, `"wall"` when it meets a solid tile, and `"range"` when `travelled` passes the ball range; in all 3 it sets `state.ball` to null. An enemy is checked before the wall, and the wall before the range.
+- `Abilities.scream(state)` returns -1 and changes nothing when `screamCooldownMs` is above 0 or the active kid is not Emmy. Otherwise it sets `annoyedMs` to the stun duration on every live enemy whose centre is within the scream radius of Emmy's centre, inclusive, sets `screamCooldownMs` to the cooldown, and returns how many enemies it annoyed.
+- `Abilities.updateStuns(state, elapsedMs)` subtracts the elapsed milliseconds from every enemy's `annoyedMs` and from `state.screamCooldownMs`, flooring each at 0, and returns how many enemies are still annoyed. An enemy with exactly 0 left is not annoyed.
+
+### `src/enemies.js`
+
+- `Enemies.patrol(enemy, grid, elapsedMs)` turns the enemy when the tile ahead of its leading edge is solid, or when the tile below the ground ahead is not solid, by negating `vx` and returning `"turned"` without moving it. Otherwise it moves it and returns `"moved"`.
+- `Enemies.collide(state, index)` returns `"none"` when the enemy is not alive, is annoyed, or does not overlap the active kid. On an overlap where the active kid is falling, meaning `vy` above 0, and the kid's bottom edge is above the enemy's vertical middle, it sets the enemy's `alive` to false, sets the kid's `vy` to minus the stomp bounce and returns `"stomp"`. On any other overlap it sets the active kid's `alive` to false, swaps to the other kid when that kid is alive, and returns `"hurt"`.
+
+### `src/pickups.js`
+
+- `Pickups.collect(state, kid)` marks every untaken apple the kid overlaps as taken, adds them to `applesTaken` and returns how many it took on this call.
+- `Pickups.checkCheckpoint(state, kid)` returns true and records `state.respawn` as the checkpoint's `col` and `row` the first time the kid overlaps a `C` cell; it returns false when `state.respawn` already holds that cell.
+- `Pickups.checkEnd(state, kid)` returns true and sets `state.won` when the kid overlaps an `X` cell, false otherwise.
+
+### `src/game.js`
+
+- `Game.swap(state)` makes the other kid active and returns the new active name, when that other kid is alive. It returns the current active name and changes nothing when the other kid is not alive.
+- `Game.respawn(state)` sets both kids alive at the recorded respawn cell, or at the start cell when `state.respawn` is null, makes Emmy active, clears the ball and every annoyance, and returns true.
+- `Game.update(state, input, elapsedMs)` runs 1 fixed step in the order given under Control flow and returns true when it ran. It returns false and changes nothing when `state.won` is true.
+
+### Shell files, not tested
+
+- `src/render.js`: `Render.draw(ctx, state)` draws the visible part of the world, the kids, the enemies with their stars, the apples, the ball and the apple count.
+- `src/input.js`: `Input.read()` returns the input object; `Input.attach(window)` wires the key listeners.
+- `src/leveldata.js`: `LevelData.grid`, the 240 by 20 array of strings.
+
+## Tests
+
+### Runner
+
+`tests/run-tests.js`, run with `cscript //Nologo tests\run-tests.js` from the repository root. It reads each logic file with `Scripting.FileSystemObject` and evaluates it at global scope, then evaluates `tests/tests.js`, then runs every registered test. The evaluation must happen at global scope: an `eval` inside a function body puts the namespaces in that function's scope and every test then fails with "is undefined". This was proven on this machine before the design was agreed.
+
+It prints 1 line per test, `PASS`, `FAIL` with the expected and actual values, or `ERROR` with the exception message, then a summary line of the counts, and exits with 1 when any test failed or errored and 0 when all passed. FAIL and ERROR are separate because the first step depends on telling them apart.
+
+A test stops at its first failed assertion and reports that assertion, running none of its later ones. Several tests assert a positive outcome and then a refusal or a piece of state, and against an empty stub the first assertion is the one that fails; carrying on would read a property of a `null` stub result and report ERROR where the contract wants FAIL.
+
+A second page, `tests/tests.html`, is out of scope: the command line runner is the only runner.
+
+### Rules for the first step
+
+The first step writes the tests against empty stubs, and every test must fail on its own check, not crash.
+
+- Every function named under Functions exists as a stub that takes its parameters and returns a typed default: false for a boolean, 0 for a number, `""` for a string, `null` for an object.
+- Test code never reads a property of a returned value before asserting on it.
+- Setup never calls the code under test; fixtures come from the helpers in the test file.
+- No expected value equals what a stub returns. No test may expect false, 0, `""` or `null` as its primary assertion.
+- A test whose expected outcome is "nothing changes" also asserts on the return value, because an empty stub changes nothing too.
+- When a test checks a return value and state, it checks the return value first.
+- Expected values are written in the test as literals, taken from this document. A test must not read `Config`.
+
+### Fixtures
+
+Defined in `tests/tests.js`, not read from the level data:
+
+- `FLAT` is `[".....", ".....", "#####"]`, so row 2 spans y 64 to 96.
+- `WALL` is `["......", "...#..", "######"]`, so the wall tile spans x 96 to 128 in row 1.
+- `CEIL` is `["######", "......", "######"]`, so the ceiling spans y 0 to 32.
+- `LEDGE` is `["......", "......", "###..."]`, so the ground ends after column 2.
+- `CHECK` is 6 rows of 12 dots with a `C` at column 10 of row 5.
+- `END` is 6 rows of 22 dots with an `X` at column 20 of row 5.
+
+Every row of a fixture grid is the same length, so the grid has a width. A ragged grid, such as 5 empty rows above 1 real one, leaves `Level.tileAt` with no width to test a column against.
+- `makeBox(x, y)` returns an entity 16 by 16 at that position, `vx` and `vy` 0, `runSpeed` 240, `jumpSpeed` 720, `onGround` false, `facing` 1, `alive` true.
+- `makeEnemy(x, y)` returns an enemy 24 by 24 with `vx` 70, `alive` true, `annoyedMs` 0.
+- `makeState()` returns a state with Emmy 20 by 28, `runSpeed` 240 and `jumpSpeed` 720, and Javi 24 by 34, `runSpeed` 190 and `jumpSpeed` 620, both alive, Emmy active, `grid` FLAT, no enemies, no apples, no ball, `respawn` null, `won` false, `screamCooldownMs` 0.
+
+Every number in a fixture is written as a literal. A fixture never reads `Config`, so a wrong configuration number shows up as a failing test rather than agreeing with itself.
+
+### Test list
+
+| # | Function | Test | Call and expected result |
+|---|---|---|---|
+| 1 | `Physics.moveX` | stops at a solid tile when walking right | `makeBox(0, 32)` on WALL, `moveX(box, WALL, 100)` returns true, then `box.x` is 80 |
+| 2 | `Physics.moveY` | lands on top of a solid tile and zeroes vertical speed | `makeBox(0, 0)` with `vy` 300 on FLAT, `moveY(box, FLAT, 100)` returns `"landed"`, then `box.y` is 48, `box.vy` is 0, `box.onGround` is true |
+| 3 | `Physics.moveY` | stops at a ceiling and zeroes upward speed | `makeBox(0, 48)` with `vy` -400 on CEIL, `moveY(box, CEIL, -40)` returns `"ceiling"`, then `box.y` is 32, `box.vy` is 0 |
+| 4 | `Physics.moveX` | stays inside the level bounds | `makeBox(0, 32)` on FLAT, `moveX(box, FLAT, -50)` returns true, then `box.x` is 0 |
+| 5 | `Physics.applyGravity` | increases falling speed by gravity times elapsed | `makeBox(0, 0)` with `vy` 0, `applyGravity(box, 100)` returns 200, then `box.vy` is 200 |
+| 6 | `Physics.applyGravity` | caps falling speed at the terminal value | `makeBox(0, 0)` with `vy` 800, `applyGravity(box, 100)` returns 900 |
+| 7 | `Kids.jump` | only works from the ground | `makeBox(0, 0)` with `onGround` true, `jump(box)` returns true and `box.vy` is -720; then a second `makeBox(0, 0)` with `onGround` false and `vy` 100, `jump(box2)` returns false and `box2.vy` is still 100 |
+| 8 | `Kids.jump` | Emmy jumps higher than Javi from the same ground | both kids `onGround` true, `jump(emmy)` then `jump(javi)` both return true, then `emmy.vy` is -720 and `javi.vy` is -620 |
+| 9 | `Game.swap` | makes the inactive kid active | `makeState()`, `swap(state)` returns `"javi"`, then `state.active` is `"javi"` |
+| 10 | `Enemies.collide` | the inactive kid cannot be hurt | Emmy active and far away, Javi placed inside `makeEnemy(100, 64)`, `collide(state, 0)` returns `"none"`, then `javi.alive` is true |
+| 11 | `Game.swap` | is refused when only 1 kid is left | `javi.alive` false, `swap(state)` returns `"emmy"`, then `state.active` is `"emmy"` |
+| 12 | `Abilities.kick` | spawns 1 ball in front of Javi in his facing direction | Javi active at x 100 facing 1, `kick(state)` returns `"kicked"`, then `state.ball.x` is 124 and `state.ball.vx` is 420 |
+| 13 | `Abilities.kick` | is refused while a ball is in play | Javi active at x 100 facing 1, `kick(state)` returns `"kicked"`, then a second `kick(state)` returns `"refused"` and `state.ball.x` is still 124 |
+| 14 | `Abilities.updateBall` | defeats the first enemy it touches and is removed | ball at x 100, `makeEnemy(110, 64)`, `updateBall(state, FLAT, 50)` returns `"enemy"`, then `enemies[0].alive` is false and `state.ball` is null |
+| 15 | `Abilities.updateBall` | is removed at a solid tile | ball at x 80 in row 1 on WALL moving right, `updateBall(state, WALL, 50)` returns `"wall"`, then `state.ball` is null |
+| 16 | `Abilities.updateBall` | is removed at the end of its range | ball with `travelled` 390 on FLAT, `updateBall(state, FLAT, 50)` returns `"range"`, then `state.ball` is null |
+| 17 | `Abilities.scream` | annoys every enemy inside the radius and none outside it | Emmy at x 100, enemies at x 150, 200 and 400 in row 2, `scream(state)` returns 2, then `enemies[2].annoyedMs` is 0 |
+| 18 | `Abilities.updateStuns` | an annoyed enemy recovers at exactly 3000 ms, not 2999 | 1 enemy with `annoyedMs` set to 3000 by the fixture, `updateStuns(state, 2999)` returns 1, then `updateStuns(state, 1)` returns 0 |
+| 19 | `Enemies.collide` | an annoyed enemy does not hurt the active kid | enemy with `annoyedMs` 3000 overlapping Emmy at the same height, `collide(state, 0)` returns `"none"`, then `emmy.alive` is true |
+| 20 | `Abilities.scream` | is refused during the cooldown | Emmy active with 1 enemy in range, `scream(state)` returns 1, then a second `scream(state)` returns -1 and `enemies[0].annoyedMs` is 3000 |
+| 21 | `Enemies.patrol` | turns around at a wall | `makeEnemy(68, 32)` on WALL moving right, `patrol(enemy, WALL, 100)` returns `"turned"`, then `enemy.vx` is -70 and `enemy.x` is 68 |
+| 22 | `Enemies.patrol` | turns around at a ledge | `makeEnemy(64, 40)` on LEDGE moving right, `patrol(enemy, LEDGE, 100)` returns `"turned"`, then `enemy.vx` is -70 |
+| 23 | `Enemies.collide` | a stomp from above defeats it and bounces the kid | Emmy with `vy` 300 and her bottom above the enemy's middle, `collide(state, 0)` returns `"stomp"`, then `enemies[0].alive` is false and `emmy.vy` is -520 |
+| 24 | `Enemies.collide` | a side touch costs the active kid | Emmy with `vy` 0 overlapping an enemy at the same height, `collide(state, 0)` returns `"hurt"`, then `emmy.alive` is false and `state.active` is `"javi"` |
+| 25 | `Pickups.collect` | an overlapped apple is collected and the count rises | apple at col 3 row 1, Emmy overlapping it, `collect(state, emmy)` returns 1, then `state.applesTaken` is 1 |
+| 26 | `Pickups.collect` | a collected apple does not count twice | apple at col 3 row 1 with Emmy overlapping it, `collect(state, emmy)` returns 1, then a second `collect(state, emmy)` returns 0 and `state.applesTaken` is still 1 |
+| 27 | `Pickups.checkCheckpoint` | passing the checkpoint records the respawn point | grid CHECK, Emmy at x 320 y 160 so she overlaps the `C`, `checkCheckpoint(state, emmy)` returns true, then `state.respawn.col` is 10 and `state.respawn.row` is 5 |
+| 28 | `Game.respawn` | losing both kids respawns at the recorded checkpoint | `state.respawn` col 10 row 5, both kids not alive, `respawn(state)` returns true, then `emmy.x` is 320, `emmy.y` is 160, `javi.alive` is true and `state.active` is `"emmy"` |
+| 29 | `Pickups.checkEnd` | reaching the end marker sets the win state | grid END, Emmy at x 640 y 160 so she overlaps the `X`, `checkEnd(state, emmy)` returns true, then `state.won` is true |
+| 30 | `Game.update` | input stops once the level is won | Emmy at x 100 and y 36 on FLAT, standing on row 2 rather than inside it, `update(state, {right: true}, 100)` returns true and `emmy.x` is 124; then with `state.won` set true, a second `update(state, {right: true}, 100)` returns false and `emmy.x` is still 124 |
+| 31 | `Game.update` | a long run leaves the state arrays at their starting length `[Q:Memory]` | 1 enemy at x 100 y 40 and 1 apple, Emmy at x 0 y 36, 600 calls of `update(state, {right: true, act: true}, 16.67)`, the last returns true, then `state.enemies.length` is 1 and `state.apples.length` is 1. It does not assert on `state.ball`: at most 1 ball is already pinned by test 13, and `Array.isArray` does not exist in this engine |
+
+## Presentation (step 3)
+
+Canvas 960 by 540, scrolling horizontally only, the camera centred on the active kid and clamped to the level ends. The level is 240 by 20 tiles, so the world is 7680 by 640 px; the camera shows 30 tiles at a time.
+
+- Background: a flat jungle green, `#1b4332`, with a lighter band `#2d6a4f` behind the play area.
+- Solid tiles: `#6b4423` earth with a `#40916c` grass cap 6 px tall on any tile whose cell above is empty.
+- Emmy: a 20 by 28 figure, skin `#f1c27d`, a blue dress `#4895ef`, blonde curls drawn as 3 overlapping circles in `#ffd166` above the head, and 2 blue eye dots `#1d3557`.
+- Javi: a 24 by 34 figure, skin `#c68642`, a red shirt `#e63946`, dark hair `#2b2d42` as a single rounded cap, and 2 brown eye dots `#5a3825`.
+- Apple, soccer ball and annoyance stars are drawn with `fillText` as the emoji glyphs for apple, soccer ball and star, sized 20, 16 and 12 px, which needs no image files. On Windows these come from Segoe UI Emoji.
+- Stars: `starsPerEnemy` stars circling the enemy's head on a 1200 ms orbit, radius 14 px, drawn only while `annoyedMs` is above 0.
+- Head-up display: the apple count as the apple glyph and a number, top left, 20 px, white; the active kid's name top right.
+- A win screen: the play area dimmed to 60 percent black with "Apples recovered" and the final count centred.
+
+Known pitfalls for this platform: `ctx.imageSmoothingEnabled` must be false or the shapes blur; `fillText` with an emoji needs the font set before measuring; and a `file://` page cannot load a web font, so every font is a system font stack.
+
+## Input (step 3)
+
+Left and right arrows or A and D to walk, Space or Up to jump, Shift to swap, F to act. Keys are read into the input object on `keydown` and cleared on `keyup`, never read inside the logic. The page calls `preventDefault` on the arrows and Space so the page does not scroll.
+
+## Code style
+
+ES3 era JavaScript, as the Constraints say, and check a method exists in that engine before using it rather than assuming the browser's. One namespace object per file, declared with `var` and assigned its functions as properties. 2 space indentation, semicolons, double quotes for strings. Function names in camelCase, namespaces in PascalCase, configuration keys in camelCase. Comments only where a number or a rule would otherwise look arbitrary, such as the reason the scream cooldown is longer than the stun. No comment restates what the line does.
+
+---
+
+## Build record
+
+Coding agent: everything below this line is history, not instructions. Do not act on it.
+
+### Sources
+
+- The human's brief: a 2D side-scrolling platformer in the spirit of Donkey Kong Country, the Kongs replaced by 2 children, TDD with red and green tests, 1 easy level. Later additions in the same conversation: the game is named Don Kids Gone, the collectible is apples rather than bananas, the children are Emmy and Javi, Javi kicks a soccer ball and Emmy screams to annoy enemies for 3 seconds with stars circling their heads.
+- Reference material for Donkey Kong Country: 2 extracts the human pasted from a web search, covering the story, the 40 level structure and the tag-team and animal buddy features. Nothing was fetched from the web, and no asset, name or sound from the original is used.
+- WisePair playbook v2 (2026-11-23): the Plan or build a new feature workflow, the problem understanding, solution options and test plan, step report and deliverables modules, the build spec template and the development quality standard.
+
+**AI use:** Claude (Claude Code) was used to design the architecture, the configuration numbers, the function contracts and the 31 tests, and to write this document. It was given the brief above, the playbook, and read-only access to this repository and the machine it runs on.
+
+### Design decisions
+
+- A tile grid level rather than free rectangles, chosen by the human from 2 options, because the level is readable and editable as text and every expected value in a test can be worked out by hand from the grid. The cost accepted is that platforms align to the grid and there are no slopes.
+- Logic separated from drawing and input, with the logic forbidden to touch the DOM, because it is the only way to run a test from a command line on this machine. The option of 1 file with logic and drawing together was rejected: it makes the TDD the human asked for impossible.
+- ES5 and classic script tags rather than ES modules, because a page opened from `file://` refuses modules and the command line runner is JScript. The alternative, a local web server, was rejected because nothing may be installed.
+- `cscript` as the test runner, proven on this machine before the design was agreed, after Node, Python and headless Edge were all found unavailable. Headless Edge produced neither a DOM dump nor a screenshot, so it was ruled out as a way to run the tests.
+- Time passed into the logic rather than read from a clock inside it, so the 3 second stun is tested by advancing 2999 ms and then 1 ms with no sleeping.
+- The scream cooldown set longer than the stun, so an enemy cannot be held annoyed forever.
+- Emoji glyphs for the apple, the ball and the stars, and drawn shapes for the children, because there is no artist and no asset pipeline, and the children's described hair and eye colours cannot be expressed by an emoji.
+- The tested code is ES3 era, not ES5 as this document first said. The runner's engine was measured on 2026-12-08, after step 1 came back, and `Object.keys`, `Array.isArray`, `forEach`, `map`, `filter`, `indexOf`, `trim`, `bind` and `JSON` are all absent under `cscript`. The alternative of writing modern JavaScript and running the tests in a browser was already closed, because headless Edge is blocked on this machine.
+
+### Quality attributes
+
+- **Security:** Not affected, since it runs offline from local files with no input but the keyboard.
+- **Performance:** Affected. A fixed step of 1000 / 60 ms, and collision tested only against the tiles an entity overlaps rather than the whole grid.
+- **Load handling:** Not affected, as nothing is queued and there is no external dependency.
+- **Resiliency:** Not affected, as there is no dependency that can fail.
+- **Long-running operation:** Affected. The page stays up with per-enemy stun timers, so finished timers, the spent ball and defeated enemies are removed in the same step they end rather than left behind.
+- **Memory:** Affected. Nothing is allocated per frame that outlives it: the enemies and the apples are created once at level load and are marked rather than added to or removed, at most 1 ball exists at a time, and an annoyed enemy's stars are drawn from its `annoyedMs` with no objects behind them. So no array in the state grows during play, which test 31 pins over a 10 second run.
+- **High availability:** Not affected, since it is 1 local page with no instance to agree with.
+- **Concurrency:** Not affected, as it is single threaded with no workers.
+- **Caching and refresh:** Not affected, because the only startup data is the level itself and reloading the page is the refresh.
+
+### Test candidates
+
+All 31 candidates were proposed by the assistant and accepted by the human, 30 of them as first proposed and candidate 31 added on review of the quality attributes. Their expected values come from this document's Configuration and Functions sections, worked out by hand; the numbering matches the Test list above.
+
+Candidates 7, 13, 20, 26 and 30 were reworded after they were accepted, without changing what they pin. As first written, each one's first assertion expected the value an empty stub returns, so it would have passed in the red step and proved nothing. Each now asserts a positive outcome first and the refusal second.
+
+Candidates 27, 29, 30 and 31 were corrected again after step 1 came back red, on review of the tests the agent wrote from them, still without changing what they pin. 27 and 29 had no grid fixture, so the agent built ragged ones; they now use CHECK and END. 30 gave Emmy no y, and the y chosen put her inside the solid row where `moveX` must collide, so `emmy.x` could never reach 124; she now stands on the row at y 36. 31 asserted that the ball is not an array through `Array.isArray`, which does not exist in this engine and would have errored once the logic worked; that assertion is dropped, since test 13 already pins 1 ball at a time.
+
+| # | Candidate (test name and scenario) | Proposed by | Expected value and source | Disposition | Reason |
+|---|---|---|---|---|---|
+| 1 to 8 | Movement: walls, landing, ceilings, bounds, gravity, terminal speed, jumping from the ground only, Emmy above Javi | Assistant | Hand-worked from the fixtures and the Configuration table | Accepted | |
+| 9 to 11 | Tag team: swap, the inactive kid's immunity, swap refused with 1 kid left | Assistant | Hand-worked from Functions | Accepted | |
+| 12 to 16 | Ball: spawn position and direction, 1 in play, enemy hit, wall, range | Assistant | Hand-worked from Configuration | Accepted | |
+| 17 to 20 | Scream: radius, recovery at exactly 3000 ms, annoyed enemy harmless, cooldown | Assistant | Hand-worked from Configuration | Accepted | |
+| 21 to 24 | Enemies: wall turn, ledge turn, stomp and bounce, side touch | Assistant | Hand-worked from Configuration | Accepted | |
+| 25 to 30 | Apples, checkpoint, respawn, win, input stopped after the win | Assistant | Hand-worked from Functions | Accepted | |
+| 31 | Memory: a 10 second run leaves the state arrays at their starting length `[Q:Memory]` | Assistant | Hand-worked from the Memory decision | Accepted | Added after the first 30, because the Memory attribute is marked Affected and no other test covers its decision |
+
+Acceptance criteria that no test covers, each with its reason:
+
+| Criterion | Why no test |
+|---|---|
+| Easy and enjoyable, about 3 minutes at a first-time pace | Only play can judge it; checked by playing the level before hand-over |
+| Opens by double-clicking the page with nothing installed | Checked by doing it on the target machine, not by a unit test |
+| Stars circle an annoyed enemy's head | The 3 second rule is tested; the drawing is in the untested shell |
+
+### Step plan
+
+| # | Step | What it covers | Status |
+|---|---|---|---|
+| 1 | Runner and red tests | `tests/run-tests.js`, `tests/tests.js` with the fixtures and all 31 tests, and every logic file as stubs returning typed defaults. Done when every test fails on its own assertion and none errors | Not started |
+| 2 | Logic | The rules behind all 31 tests in the 8 logic files. Done when all 31 pass and none is skipped | Not started |
+| 3 | Shell | `index.html`, `src/render.js`, `src/input.js` and the 240 by 20 `src/leveldata.js`. Done when the level can be played start to finish by double-clicking the page, with the 31 tests still green | Not started |
+| 4 | Play and review fixes | What play and review turn up, each fixed test-first with a new red test against the previous commit | Not started |
+
+### Prompts
+
+Sketches only. Final prompt text is written just before each step is handed over, because a prompt written before the earlier steps land is speculative.
+
+#### Step 1 prompt sketch
+
+Name the rules file and this spec by full path as the contract. Create only `tests/run-tests.js`, `tests/tests.js` and the 8 stub files under `src/`. State the stub rule, the typed defaults and the 7 rules under "Rules for the first step", and say the tests come from the Test list unchanged, with expected values as literals and no read of `Config`. Out of scope: any real logic, `index.html`, the renderer, the input and the level data. Done when `cscript //Nologo tests\run-tests.js` prints 31 lines, all FAIL, 0 ERROR, and exits 1. Also include in the report: the full runner output.
+
+#### Step 2 prompt sketch
+
+Contract as before. Change only the 8 files under `src/`, and no test file. Point at the Functions section as the exact behavior, including the edge rules on inclusive bounds, ordering in `updateBall`, and what each function modifies. Out of scope: touching a test, the shell files, and any change to the configuration numbers. Done when the same command prints 31 PASS and exits 0. Also include in the report: the full runner output, and any place the contract was ambiguous rather than guessed.
+
+#### Step 3 prompt sketch
+
+Contract as before. Create `index.html`, `src/render.js`, `src/input.js` and `src/leveldata.js` only. Point at Presentation and Input for the colours, sizes, glyphs, the camera and the pitfalls, and at the grid characters under Data shapes for the level. The level must be completable, contain 30 apples, 1 checkpoint at the midpoint, at least 1 obstacle only Javi can pass and at least 1 platform only Emmy can reach. Out of scope: any change under `src/` other than the 3 new files, and any change to a test. Done when the page plays start to finish from a double-click and the 31 tests are still green. Also include in the report: the runner output and a note of any logic file it wanted to change and why.
+
+#### Step 4 prompt sketch
+
+Written once play and review have produced a list. Each fix carries its own new test, proven red against the previous commit first.
+
+### Triage of what came back
+
+| # | Step | What changed beyond the prompt or the contract | Necessary or incidental | Disposition | Reason |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### Test evidence
+
+| Test | Red commit | Red: command, result, assertion | Fix commit | Green: command, result, date |
+|---|---|---|---|---|
+| | | | | |
+
+**Not verified:** nothing has been built or run yet; the runner mechanism itself was proven on a scratch probe on 2026-12-08, which is recorded under Design decisions and is not evidence for any test in the list.
+**Test report:** there is no CI for this repository. The local run of `cscript //Nologo tests\run-tests.js` at the final commit stands in for it.
+**Coverage:** no coverage tooling exists for JScript under `cscript`, so coverage is not reported. The 8 logic files are covered by the 31 tests; the 4 shell files are not covered by design.
+**Measurements:** Performance and Memory are marked Affected. No profiler is available with nothing installed, so the measurement is the browser's own frame timing read from the page during play, reported as frames a second at the final commit.
+
+### Disabled tests
+
+| Test | Reason | Ticket, if there is one |
+|---|---|---|
+| | | |
+
+### Bugs found
+
+| # | Bug | How found (play, review, simulation) | Status |
+|---|---|---|---|
+| | | | |
+
+### Lessons
+
+To be written after the build.
+
+---
+
+Playbook: WisePair v2 (2026-11-23)
+
+Co-Authored-By: Claude
