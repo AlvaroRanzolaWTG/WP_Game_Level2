@@ -1,8 +1,8 @@
 # Don Kids Gone
 
-**Date:** 2026-12-08
-**Status:** IN PROGRESS, with steps 1, 2, 2b and 3 done, the level proved completable and seen running but not yet played by a human, and step 4 not started
-**Verified against:** WP_Game_Level2 main ccc4990 on 2026-12-08
+**Date:** 2026-12-09
+**Status:** IN PROGRESS, with steps 1, 2, 2b and 3 done and the level played, and step 4, the look, written and not yet handed over
+**Verified against:** WP_Game_Level2 main 1813ce0 on 2026-12-09
 
 ## Summary
 
@@ -83,7 +83,7 @@ This file has 2 parts. Everything from Constraints to Code style is the contract
 | `ballSize` | 16 | px |
 | `enemySpeed` | 70 | px per second |
 | `enemyWidth` | 24 | px |
-| `enemyHeight` | 24 | px |
+| `enemyHeight` | 32 | px |
 | `appleCount` | 30 | apples in the level |
 | `starsPerEnemy` | 3 | stars |
 | `starOrbitMs` | 1200 | ms per full circle |
@@ -91,6 +91,8 @@ This file has 2 parts. Everything from Constraints to Code style is the contract
 The scream cooldown is deliberately longer than the stun. A cooldown shorter than 3000 ms would let the player re-scream before an enemy recovers and hold it annoyed forever.
 
 `invulnMs` exists because a hand-over puts the incoming kid exactly where the other one fell, which is inside the enemy that just hit. Without a moment of immunity the second kid dies on the next step and 1 touch costs both. It is granted only by a hurt and by a respawn, never by a swap the player chooses, or holding the swap key would make the pair immortal.
+
+`enemyHeight` is 32 rather than 24 so that an enemy fills its tile exactly and the drawn lizard can stand as tall as it is. A sprite drawn taller than its box lies to the player, who lands on a head that is not there; the box moved to meet the drawing instead. The consequences were measured before the change, by forcing the value in memory against the code at 1813ce0 and reading the results rather than reasoning about them. `Enemies.patrol` is unchanged: at 32 px an enemy standing on a floor still touches exactly 1 row, so it turns at the same walls and the same ledges. A stomp still registers, since a falling kid first overlaps near the top of the box, well above the half-height line that divides a stomp from a hurt, and a side touch at floor level still hurts. A kid standing on the tile directly above an enemy still does not touch it, because `Physics.overlaps` is strict and the 2 edges only meet. The 1 real change is that the hurt box grows 8 px upward, so clearing an enemy in a jump needs 8 px more height, against rises of 123 px and 91 px. Nothing in the level is near that margin.
 
 Jump heights follow from the numbers, but the continuous arithmetic is not what the game runs. Emmy's 720 squared over 2 times 2000 is 129.6 px and Javi's is 96.1 px; integrated in fixed steps of 1000 / 60 ms with gravity applied before the move, the real rises are 123 px and 91 px, about 5 percent less. Against 32 px tiles exactly 1 step height separates the kids: a surface 3 tiles, 96 px, above its approach, which Emmy clears with 27 px to spare and Javi misses by 5. Nothing reaches 4 tiles. Emmy crosses about 148 px in a jump and Javi about 117 px.
 
@@ -203,6 +205,8 @@ Every row of a fixture grid is the same length, so the grid has a width. A ragge
 
 Every number in a fixture is written as a literal. A fixture never reads `Config`, so a wrong configuration number shows up as a failing test rather than agreeing with itself.
 
+`makeEnemy` stays 24 by 24 after the enemy box grew to 24 by 32. It is the fixture for tests 10, 14, 19, 21 to 24, 33 and 34, which pin rules that hold whatever size the box is: a patrol turns at a wall, a stomp beats a side touch, a hurt hands over. Re-deriving 6 green tests to carry a number they do not test would risk them for nothing. Test 35 is what ties the enemy the game actually builds to the configuration, and it asserts the literal 32 against `LevelData.buildState`, so a wrong configuration number still fails a test. Test 36 is the single deliberate exception to the rule above: it builds its enemy from `Config.enemyHeight` because its subject is the stomp rule at whatever height is configured, so a literal there would make it agree with itself.
+
 ### Test list
 
 | # | Function | Test | Call and expected result |
@@ -241,17 +245,33 @@ Every number in a fixture is written as a literal. A fixture never reads `Config
 | 32 | `Game.swap` | the incoming kid arrives where the outgoing kid stands, and a swap the player chooses grants no immunity | Emmy at x 100 y 36 with `facing` -1, Javi left at x 0 y 0, both alive, Emmy active, `swap(state)`, then `javi.x` is 98, `javi.y` is 30, `javi.facing` is -1, the result is `"javi"` and `state.invulnMs` is 0 |
 | 33 | `Enemies.collide` | a hurt hands over on the spot and grants immunity | Emmy at x 100 y 36, 1 enemy 24 by 24 at x 100 y 40 with `vx` 0, `collide(state, 0)`, then `state.invulnMs` is 1000, the result is `"hurt"`, `state.active` is `"javi"`, `javi.x` is 98 and `emmy.alive` is false |
 | 34 | `Game.update` | immunity runs out and the next touch costs a kid | Emmy at x 100 y 36, 1 enemy at x 100 y 40 with `vx` 0, `state.invulnMs` 50, 1 call of `update(state, {}, 25)`, then `emmy.alive` is true and `state.invulnMs` is 25; a second identical call, then `emmy.alive` is false and `state.active` is `"javi"` |
+| 35 | `LevelData.buildState` | every enemy in the level fills its tile | `buildState()`, then `enemies[0].height` is 32, `enemies[0].y` is a multiple of `tileSize`, and across all 9 enemies none has a different height or an offset y |
+| 36 | `Enemies.collide` | a kid landing on an enemy's head stomps it, and the head is where the drawing puts it | 1 enemy at x 100 with `height` `Config.enemyHeight` and `y` 192 minus that height, `vx` 0, built inline rather than with `makeEnemy`; Emmy active at x 104 y 137 with `vy` 300, so her feet are at 165, `collide(state, 0)` returns `"stomp"`, then `enemies[0].alive` is false and `emmy.vy` is -520 |
 
-## Presentation (step 3)
+## Presentation (steps 3 and 4)
 
 Canvas 960 by 540, scrolling horizontally only, the camera centred on the active kid and clamped to the level ends. The level is 240 by 20 tiles, so the world is 7680 by 640 px; the camera shows 30 tiles at a time. Vertically the view is fixed with world y 100 at screen y 0, which shows rows 4 to 19 and no more, so the level itself stays inside those rows.
 
-- Background: a flat jungle green, `#1b4332`, with a lighter band `#2d6a4f` behind the play area.
-- Solid tiles: `#6b4423` earth with a `#40916c` grass cap 6 px tall on any tile whose cell above is empty.
-- Emmy: a 20 by 28 figure, skin `#f1c27d`, a blue dress `#4895ef`, blonde curls drawn as 3 overlapping circles in `#ffd166` above the head, and 2 blue eye dots `#1d3557`.
-- Javi: a 24 by 34 figure, skin `#c68642`, a red shirt `#e63946`, dark hair `#2b2d42` as a single rounded cap, and 2 brown eye dots `#5a3825`.
+Step 3 drew every figure as plain rectangles. Step 4 replaces the art with pixel sprites and a layered jungle backdrop, and changes nothing else: no new state, no new field on any entity, and no logic file touched but the 1 configuration number that makes an enemy fill its tile.
+
+**How the art is built.** Every sprite, every tile and every backdrop layer is drawn once into an offscreen canvas the first time `Render.draw` runs, and from then on each frame only blits them. Nothing is fetched: no image file, no web font, no sound. The cache is built from fixed arithmetic rather than `Math.random`, so the same tile speckle and the same figure come out on every run. It is bounded and named, which the Memory attribute requires: about 40 small canvases, created once and never added to during play.
+
+**What decides which sprite is drawn.** The renderer reads only fields that already exist, so animation costs the logic nothing.
+
+- The walk frame is `Math.floor(Math.abs(kid.x) / 8) % 4`, so the legs are driven by distance covered rather than by a clock, and they stop when the kid stops.
+- A kid with `onGround` false and `vy` below 0 uses the jump pose, and with `vy` 0 or above the fall pose. On the ground, a kid whose `x` is unchanged since the previous frame uses the standing pose and any other the walk cycle. A kid's `vx` cannot answer this: `Kids.walk` returns a distance and never assigns `vx`, so it is 0 at every moment of play. The renderer keeps the previous `x` itself, which is drawing state in the shell and not game state.
+- Emmy uses the scream pose, and her burst is drawn, while `Config.screamCooldownMs - state.screamCooldownMs` is under 450 ms, which is the time since the scream fired. Javi uses the kick pose while `state.ball` is not null and its `travelled` is under 120 px, which is the follow-through of the kick that made it.
+- `facing` picks the left or the right copy of the pose. Both are pre-rendered, so no frame flips a canvas.
+
+**The art itself.**
+
+- Backdrop: 4 flat layers, no gradients, each a strip tiled horizontally at its own fraction of `cameraX`, so the distance reads as depth. Sky `#9ad1e5` with a paler `#b8e0ea` band at the top, fixed; far hills `#5f9c7f` at 0.15; a tree canopy of `#3a5a40` trunks and `#40916c` crowns at 0.35; near fronds `#1b4332` at 0.6. Below the backdrop the ground band stays `#1b4332`.
+- Solid tiles: `#6b4423` earth with a fixed speckle of `#78492a` and `#9a6b42` so a wall is not a flat slab, and a `#4caf50` grass cap 6 px tall with tufts rising 2 to 3 px above it. The cap is drawn on any tile whose cell above is not solid, which is every cell but `#`, so apples, enemies and markers no longer leave a bare notch in the grass line.
+- Emmy: 20 by 28, pale skin `#f7dcc0`, blonde hair `#f0c04a` with curls framing her face, a red dress `#e2615f` shaded `#bc4442` at the hem, blue eyes `#2f6fd0`, brown shoes. Arms and legs swing through the 4 frame cycle.
+- Javi: 24 by 34, the same pale skin as Emmy, dark hair `#3c2a20` as a cap with sideburns, a blue shirt `#3f7fd0` shaded `#2d61a6`, dark shorts `#30405a`, brown boots, brown eyes `#5a3a20`.
+- Enemies: a 24 by 32 lizard that fills its tile, body `#59a64a`, darker ridge and limbs `#3d7a33`, pale belly `#d7e8a8`, a snout with 2 white teeth on the side it faces, which is the sign of its `vx`, and 1 white eye with a dark pupil. Its feet alternate on the same 4 frame cycle, driven by its own `x`.
+- The scream burst: 3 rings expanding from Emmy's mouth to exactly `screamRadius`, 120 px, over 420 ms, staggered 60 ms apart, stroked 3 px, from `#ffffff` through `#ffd166` to `#f77f00` and fading to nothing, with 12 spark streaks radiating from the ring. It expands to the radius that actually stuns, so the player learns the reach by watching it. It is drawn only while Emmy is the active kid, since the cooldown is state-level and a player who swaps mid-burst would otherwise see it come out of Javi.
 - Apple, soccer ball and annoyance stars are drawn with `fillText` as the emoji glyphs for apple, soccer ball and star, sized 20, 16 and 12 px, which needs no image files. On Windows these come from Segoe UI Emoji.
-- Enemies: a 24 by 24 body in `#90be6d` with a darker `#52796f` snout 8 px wide on the side it faces, which is the sign of its `vx`, and 1 eye dot in `#1d3557`.
 - Stars: `starsPerEnemy` stars circling the enemy's head on a 1200 ms orbit, radius 14 px, drawn only while `annoyedMs` is above 0. The angle comes from `annoyedMs` rather than a clock, so the renderer needs no `Date`.
 - The checkpoint: a flag, a 4 px pole 32 px tall in `#f1faee` with a `#e63946` triangle at the top. The end marker: the stolen stash, 3 apple glyphs at 20 px across the cell and the one above it. The start cell is drawn as empty.
 - A control hint, 14 px in `#b7e4c7`, bottom left: the 4 keys in words. A page that opens from a double-click has nowhere else to say them.
@@ -259,7 +279,7 @@ Canvas 960 by 540, scrolling horizontally only, the camera centred on the active
 - Head-up display: the apple count as the apple glyph and a number, top left, 20 px, white; the active kid's name top right.
 - A win screen: the play area dimmed to 60 percent black with "Apples recovered" and the final count centred.
 
-Known pitfalls for this platform: `ctx.imageSmoothingEnabled` must be false or the shapes blur; `fillText` with an emoji needs the font set before measuring; and a `file://` page cannot load a web font, so every font is a system font stack.
+Known pitfalls for this platform: `ctx.imageSmoothingEnabled` must be false on the main context and on every offscreen one or the sprites blur; `fillText` with an emoji needs the font set before measuring; a `file://` page cannot load a web font, so every font is a system font stack; and `document.createElement` may appear only inside a function body, never at file scope, because the test runner evaluates `src/render.js` in an engine that has no `document` and would throw before a single test ran.
 
 ## Input (step 3)
 
@@ -324,6 +344,7 @@ Candidates 27, 29, 30 and 31 were corrected again after step 1 came back red, on
 | 25 to 30 | Apples, checkpoint, respawn, win, input stopped after the win | Assistant | Hand-worked from Functions | Accepted | |
 | 31 | Memory: a 10 second run leaves the state arrays at their starting length `[Q:Memory]` | Assistant | Hand-worked from the Memory decision | Accepted | Added after the first 30, because the Memory attribute is marked Affected and no other test covers its decision |
 | 32 to 34 | The hand-over: the incoming kid arrives where the outgoing one stood, a hurt hands over with immunity, the immunity expires | Assistant | Hand-worked from the new `Game.swap` and `Enemies.collide` wording | Accepted | Added for step 2b, after review found that swap left the partner behind. Each fails against the step 2 logic on its first assertion |
+| 35 and 36 | The enemy box: every enemy fills its tile, and a kid landing on the head of one stomps it | Assistant | Measured against the code at 1813ce0, not hand-worked: 35 gives 24 where 32 is wanted, and 36 gives `"none"` where `"stomp"` is wanted because at 24 px the head is 8 px lower and the kid's feet never reach it | Accepted | Added for step 4, because the look needs a taller enemy and the suite could not see the box size at all: the only enemies it built were its own 24 by 24 fixtures |
 
 Acceptance criteria that no test covers, each with its reason:
 
@@ -333,6 +354,9 @@ Acceptance criteria that no test covers, each with its reason:
 | Opens by double-clicking the page with nothing installed | Checked by doing it on the target machine, not by a unit test |
 | Stars circle an annoyed enemy's head | The 3 second rule is tested; the drawing is in the untested shell |
 | A swap the player chooses grants no immunity | It cannot fail against the code as it stands, so it is no red test. It rides as the last assertion of test 32, which does fail first |
+| The characters read as drawn figures rather than rectangles | Only a human looking at them can judge it. The renderer is the untested shell by design, and a test that asserted a pixel colour would pin the drawing in place rather than check it |
+| Emmy's scream shows a burst that reaches the radius it stuns | Same: the stun radius is pinned by test 17, and the drawing that matches it is in the shell |
+| The frame rate does not drop when the art gets heavier | No profiler exists with nothing installed. Measured instead from the page's own frame timing before and after the step, recorded under Measurements |
 
 ### Step plan
 
@@ -342,7 +366,8 @@ Acceptance criteria that no test covers, each with its reason:
 | 2 | Logic | The rules behind all 31 tests in the 8 logic files. Done when all 31 pass and none is skipped | Done, green at ccc4990 after 1 prompt |
 | 2b | The hand-over | Tests 32 to 34 red, then `Game.swap`, `Enemies.collide`, `Game.update` and `Game.respawn` changed so the incoming kid arrives where the outgoing one stood and a hurt hand-over is not instantly fatal. Done when all 34 pass | Done, red and green at 1bd5ec8 in 1 prompt |
 | 3 | Shell | `index.html`, `src/render.js`, `src/input.js` and the 240 by 20 `src/leveldata.js`. Done when the level can be played start to finish by double-clicking the page, with every test still green | Done at b569b3c in 1 prompt, reviewed, not yet played |
-| 4 | Play and review fixes | What play and review turn up, each fixed test-first with a new red test against the previous commit | Not started |
+| 4 | The look | Tests 35 and 36 red, then `enemyHeight` 32 and `src/render.js` rewritten: pixel sprites for both kids and the enemy with a 4 frame walk cycle, textured tiles, a 4 layer parallax backdrop, the scream burst, and bug 3's grass cap. Done when all 36 pass and the page draws | Written, not handed over |
+| 5 | Play and review fixes | What play and review turn up, each fixed test-first with a new red test against the previous commit. Bug 4, the tunnel entrance, is held for this step because it is level data rather than drawing | Not started |
 
 ### Prompts
 
@@ -400,9 +425,21 @@ The page was then run. The Browser pane serves a local file as a `data:` snapsho
 
 After the fact: the prompt's 2 check scripts did the work they were written for, and the structural evidence they produce is worth more than the agent's prose. What they cannot do is look, which is where both findings came from: 1 from reading the renderer and confirming it on screen, 1 from working the tunnel's entrance through the physics by hand.
 
-#### Step 4 prompt sketch
+#### Step 4 prompt
 
-Written once play and review have produced a list. Each fix carries its own new test, proven red against the previous commit first.
+`prompts\04.md`, SHA-256 8672CFC1, naming `prompts\RULES.md` at 8FFF85C2. Written after the human played the level and said the characters looked rustic, and asked for a look closer to the games this one is an homage to, for Javi's skin to be pale, for a taller enemy and for Emmy's scream to show a burst.
+
+The constraints decided most of it. Nothing may be fetched, so every sprite is drawn with canvas calls and cached in an offscreen canvas; `src\render.js` is loaded by the test runner, so it stays ES3 era and may not touch `document` outside a function body; and the hitboxes are 20 by 28 and 24 by 34 whatever is drawn on them, because the physics and 34 tests rest on them. What the human asked for that did not fit the drawing alone was the taller enemy: a sprite drawn above its box lies to the player, who lands on a head that is not there. So the box moved to meet the drawing, which is the 1 logic change in the step and the reason it carries 2 tests rather than none.
+
+Writing it found 1 contract defect, bug 5. The first draft of the Presentation section said the renderer picks the standing pose when a kid's `vx` is 0. Reading `src\kids.js` rather than the data shape showed that `Kids.walk` returns a distance and never assigns `vx`, so it is 0 at every moment of play and both kids would have stood still while sliding across the screen. The renderer compares the active kid's `x` with the `x` it saw on the previous frame instead.
+
+The red for tests 35 and 36 was measured before hand-over rather than predicted, and so was the green: a scratch script loaded `src\*.js` the way the runner does, read what each assertion would see, then forced `Config.enemyHeight` to 32 in memory with no file changed and read the results again. That is recorded under Test evidence. It is what lets the prompt say that the configuration line alone is the fix, and that anything else the agent changes in the logic is outside the step.
+
+The prompt gives the sprites as rectangle tables rather than descriptions, because the standing rules say the agent cannot judge anything visual, and a description would leave it improvising something it cannot check. The 2 scans it ends with cover what the suite cannot: that no absent method crept in, and that the drawing is reproducible, with no `Math.random` and no `ctx.ellipse`.
+
+#### Step 5 prompt sketch
+
+Written once play and review of the new look have produced a list. Each fix carries its own new test, proven red against the previous commit first. Bug 4, the tunnel entrance, is already on the list.
 
 ### Triage of what came back
 
@@ -461,6 +498,10 @@ Tests 32 to 34 are red and green in 1 commit, so their red column names the comm
 | 32 the incoming kid arrives on the spot | ccc4990 | expected 98, actual 0 | 1bd5ec8 | PASS |
 | 33 a hurt hands over with immunity | ccc4990 | expected 1000, actual 0 | 1bd5ec8 | PASS |
 | 34 immunity expires and the next touch costs | ccc4990 | expected true, actual false | 1bd5ec8 | PASS |
+| 35 every enemy fills its tile | 1813ce0 | expected 32, actual 24 | pending | pending |
+| 36 a kid landing on an enemy's head stomps it | 1813ce0 | expected "stomp", actual "none" | pending | pending |
+
+Tests 35 and 36 are red and green in 1 commit, like 32 to 34. Their red was measured by the assistant before the prompt went out, not predicted: a scratch script loaded `src/*.js` exactly as the runner does and printed what each assertion would see against 1813ce0. `LevelData.buildState` gave enemies 24 px tall sitting 8 px below the top of their tile, and the stomp returned `"none"` because at 24 px the head is 8 px lower and the falling kid's feet stop short of it. The same script then forced `Config.enemyHeight` to 32 in memory, with no file changed, and both assertions came out green with no other edit: all 9 enemies filled their tile, the stomp returned `"stomp"` with the bounce at -520, a side touch still returned `"hurt"`, a kid standing on the tile above still returned `"none"`, and a 32 px enemy still touched exactly 1 row for the patrol. So the configuration line alone is the fix, and anything else the agent changes in the logic is outside the step.
 
 **Not verified:** the game has not been played by a human, which is the only test of the criterion that it be easy and enjoyable, and it has not been opened by double-clicking the page, which is the acceptance criterion for running with nothing installed. What has been shown is narrower: the first frame draws, the console stays empty, 1 held key press gives exactly 1 jump and 1 swap, and a prover that under-reports what a kid can do finds the end and all 30 apples reachable. The frame rate is unmeasured. The runner mechanism itself was proven on a scratch probe on 2026-12-08, recorded under Design decisions, which is not evidence for any test in this table.
 **Test report:** there is no CI for this repository. The local run of `cscript //Nologo tests\run-tests.js` at the final commit stands in for it.
@@ -480,7 +521,8 @@ Tests 32 to 34 are red and green in 1 commit, so their red column names the comm
 | 1 | `Game.swap` left the partner wherever it was last, and `Enemies.collide` calls it when the active kid is hurt, so losing Emmy at column 100 handed the player Javi standing at the start with the camera snapped back there | Review, while writing the step 3 prompt. No test covered it: tests 9 and 11 pin the returned name only | Fixed in step 2b, tests 32 and 33 |
 | 2 | Placing the incoming kid where the other fell drops it inside the enemy that just hit, so the second kid dies on the next step and 1 touch costs both. Found as a consequence of fixing bug 1, before it was written | Review, by working the fix through `Game.update`'s order | Fixed in step 2b with `invulnMs`, tests 33 and 34 |
 | 3 | A solid tile gets its grass cap only when the cell above is exactly `.`, so every tile under an apple, an enemy or a marker is drawn bare. With 30 apples mostly on the ground, the grass line carries a brown notch under each one | Review, read in `src/render.js` and then seen on screen | Open, for step 4. The fix is `!== "#"` in place of `=== "."` |
-| 4 | The Emmy-only tunnel sits on a platform 3 tiles up with its ceiling 1 tile above that, so entering it means crossing into the tunnel column with her head inside a 4 px band, roughly 5 frames wide, as she falls back from the ceiling she has just hit. It is enterable and it is fiddly, against a brief that asks for easy | Review, worked through `Physics.moveX` and `moveY` by hand after the agent flagged the clearance | Open, for step 4. Moving the tunnel down to the main surface, row 17 with row 16 solid, makes it a pocket Emmy walks into |
+| 4 | The Emmy-only tunnel sits on a platform 3 tiles up with its ceiling 1 tile above that, so entering it means crossing into the tunnel column with her head inside a 4 px band, roughly 5 frames wide, as she falls back from the ceiling she has just hit. It is enterable and it is fiddly, against a brief that asks for easy | Review, worked through `Physics.moveX` and `moveY` by hand after the agent flagged the clearance | Open, for step 5. Moving the tunnel down to the main surface, row 17 with row 16 solid, makes it a pocket Emmy walks into. Held out of step 4 deliberately: it is level data, and step 4 touches drawing |
+| 5 | The renderer cannot tell a walking kid from a standing one by reading `vx`. `Kids.walk` returns a distance and never assigns it, so a kid's `vx` is 0 at every moment of play, and the first draft of the step 4 Presentation section said to select the standing pose from it | Review, while writing the step 4 prompt, by reading `src/kids.js` rather than trusting the data shape | Fixed in the contract before hand-over. The renderer compares the active kid's `x` with the `x` it saw on the previous frame, which is the shell's own drawing state |
 
 ### Lessons
 
@@ -488,6 +530,7 @@ Written as they are learned rather than at the end, so the reason is still fresh
 
 - Measure the runtime before writing the Constraints section. "Windows Script Host" was read as ES5 and it is ES3 era; 3 of the 4 defects in step 1 came from that 1 assumption, and a 4 line probe would have caught it before a single test was written.
 - A test list row that gives a position in 1 axis lets the agent choose the other, and it chose one that made the test unpassable. Every position in a test row needs both axes, and every fixture a test needs has to be named in the contract rather than left to the agent to invent.
+- A data shape says a field exists. It does not say anything ever writes to it. `vx` is on every entity and `vx` is always 0, because walking returns a distance and the position is moved directly. Before writing a rule that reads a field, grep for what assigns it.
 - Check the test list for assertions that expect what an empty stub returns, before the prompt goes out. 5 of the first 30 would have passed in the red step and proved nothing. The rule exists in the template; applying it to each row by hand is the part that was skipped.
 - Work out what a new test prints against today's code, and put that in the prompt. Step 2b went out with a table of each new test's first assertion, its expected value and its value today, all 3 measured here first. A test that cannot fail, or an expected value that is wrong, then shows up in the agent's own red run against that table instead of in a review after the logic is written.
 - Ask what a fix does before writing it, not only what the bug does. Making the partner arrive where the other fell was the obvious fix and it would have dropped the second kid inside the enemy that just landed the hit, so 1 touch cost both. The bug was annoying; the fix alone would have been worse. Working it through `Game.update`'s order on paper is what turned a 1 function change into the right 4 function change.
