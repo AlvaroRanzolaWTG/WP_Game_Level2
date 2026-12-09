@@ -5,6 +5,7 @@ Render.trail = [];
 Render.trailIndex = 0;
 Render.trailReady = false;
 Render.followerLastX = -1;
+Render.fallbackPoint = { x: 0, y: 0, facing: 1, onGround: true, vy: 0 };
 
 Render.drawRect = function (ctx, x, y, width, height, color) {
   ctx.fillStyle = color;
@@ -40,6 +41,7 @@ Render.makeSprite = function (width, height, draw) {
 Render.buildEmmySprite = function (swing, pose) {
   return Render.makeSprite(20, 28, function (ctx) {
     var mouthIsScream = pose === "scream";
+    var mouthIsCheer = pose === "cheer";
     Render.drawRect(ctx, 3, 0, 14, 12, "#f0c04a");
     Render.drawRect(ctx, 5, 3, 10, 8, "#f7dcc0");
     Render.drawRect(ctx, 5, 2, 10, 3, "#d2a022");
@@ -51,6 +53,8 @@ Render.buildEmmySprite = function (swing, pose) {
     Render.drawRect(ctx, 11, 6, 2, 2, "#2f6fd0");
     if (mouthIsScream) {
       Render.drawRect(ctx, 8, 8, 5, 4, "#8a3a3a");
+    } else if (mouthIsCheer) {
+      Render.drawRect(ctx, 7, 9, 6, 2, "#8a3a3a");
     } else {
       Render.drawRect(ctx, 8, 9, 4, 1, "#e0b995");
     }
@@ -70,6 +74,9 @@ Render.buildEmmySprite = function (swing, pose) {
       } else if (pose === "scream") {
         Render.drawRect(ctx, 2, 15, 2, 6, "#f7dcc0");
         Render.drawRect(ctx, 16, 15, 2, 6, "#f7dcc0");
+      } else if (pose === "cheer") {
+        Render.drawRect(ctx, 2, 15, 2, 6, "#f7dcc0");
+        Render.drawRect(ctx, 16, 6, 2, 7, "#f7dcc0");
       } else {
         Render.drawRect(ctx, 2, 13 + swing, 2, 6, "#f7dcc0");
         Render.drawRect(ctx, 16, 13 - swing, 2, 6, "#f7dcc0");
@@ -84,6 +91,7 @@ Render.buildEmmySprite = function (swing, pose) {
 
 Render.buildJaviSprite = function (swing, pose) {
   return Render.makeSprite(24, 34, function (ctx) {
+    var mouthIsCheer = pose === "cheer";
     Render.drawRect(ctx, 4, 0, 16, 8, "#3c2a20");
     Render.drawRect(ctx, 6, 3, 12, 9, "#f7dcc0");
     Render.drawRect(ctx, 6, 2, 12, 3, "#3c2a20");
@@ -91,7 +99,11 @@ Render.buildJaviSprite = function (swing, pose) {
     Render.drawRect(ctx, 18, 6, 2, 5, "#3c2a20");
     Render.drawRect(ctx, 8, 7, 2, 2, "#5a3a20");
     Render.drawRect(ctx, 14, 7, 2, 2, "#5a3a20");
-    Render.drawRect(ctx, 10, 10, 4, 1, "#e0b995");
+    if (mouthIsCheer) {
+      Render.drawRect(ctx, 9, 10, 6, 2, "#8a3a3a");
+    } else {
+      Render.drawRect(ctx, 10, 10, 4, 1, "#e0b995");
+    }
     Render.drawRect(ctx, 9, 12, 6, 2, "#f7dcc0");
     Render.drawRect(ctx, 3, 14, 18, 10, "#3f7fd0");
     Render.drawRect(ctx, 3, 21, 18, 3, "#2d61a6");
@@ -104,6 +116,9 @@ Render.buildJaviSprite = function (swing, pose) {
     } else if (pose === "kick") {
       Render.drawRect(ctx, 1, 16, 2, 7, "#f7dcc0");
       Render.drawRect(ctx, 21, 13, 2, 7, "#f7dcc0");
+    } else if (pose === "cheer") {
+      Render.drawRect(ctx, 1, 7, 2, 8, "#f7dcc0");
+      Render.drawRect(ctx, 21, 15, 2, 7, "#f7dcc0");
     } else {
       Render.drawRect(ctx, 1, 15 + swing, 2, 7, "#f7dcc0");
       Render.drawRect(ctx, 21, 15 - swing, 2, 7, "#f7dcc0");
@@ -215,6 +230,111 @@ Render.buildBackdrop = function (kind, factor) {
   return { canvas: surface.canvas, factor: factor };
 };
 
+Render.buildBeach = function () {
+  var surface = Render.createSurface(960, 540);
+  var ctx = surface.context;
+  var i;
+  var k;
+  var x;
+  var y;
+  Render.drawRect(ctx, 0, 0, 960, 300, "#a8dcef");
+  Render.drawRect(ctx, 0, 0, 960, 110, "#c8ecf7");
+  ctx.beginPath();
+  ctx.arc(800, 86, 46, 0, 2 * Math.PI);
+  ctx.fillStyle = "#ffe066";
+  ctx.fill();
+  Render.drawRect(ctx, 0, 300, 960, 30, "#48cae4");
+  Render.drawRect(ctx, 0, 330, 960, 26, "#0096c7");
+  Render.drawRect(ctx, 0, 356, 960, 22, "#90e0ef");
+  Render.drawRect(ctx, 0, 378, 960, 30, "#e0c89a");
+  Render.drawRect(ctx, 0, 408, 960, 132, "#f2e2bd");
+
+  for (i = 0; i < 3; i += 1) {
+    if (i === 0) {
+      x = 150; y = 80;
+      ctx.beginPath(); ctx.arc(x, y, 22, 0, 2 * Math.PI); ctx.fillStyle = "#ffffff"; ctx.fill();
+      x = 182; y = 78;
+      ctx.beginPath(); ctx.arc(x, y, 28, 0, 2 * Math.PI); ctx.fillStyle = "#ffffff"; ctx.fill();
+      x = 212; y = 84;
+      ctx.beginPath(); ctx.arc(x, y, 18, 0, 2 * Math.PI); ctx.fillStyle = "#ffffff"; ctx.fill();
+    } else if (i === 1) {
+      x = 420; y = 56;
+      ctx.beginPath(); ctx.arc(x, y, 18, 0, 2 * Math.PI); ctx.fillStyle = "#ffffff"; ctx.fill();
+      x = 446; y = 54;
+      ctx.beginPath(); ctx.arc(x, y, 24, 0, 2 * Math.PI); ctx.fillStyle = "#ffffff"; ctx.fill();
+      x = 472; y = 60;
+      ctx.beginPath(); ctx.arc(x, y, 15, 0, 2 * Math.PI); ctx.fillStyle = "#ffffff"; ctx.fill();
+    } else {
+      x = 620; y = 110;
+      ctx.beginPath(); ctx.arc(x, y, 16, 0, 2 * Math.PI); ctx.fillStyle = "#ffffff"; ctx.fill();
+      x = 643; y = 108;
+      ctx.beginPath(); ctx.arc(x, y, 21, 0, 2 * Math.PI); ctx.fillStyle = "#ffffff"; ctx.fill();
+      x = 666; y = 113;
+      ctx.beginPath(); ctx.arc(x, y, 13, 0, 2 * Math.PI); ctx.fillStyle = "#ffffff"; ctx.fill();
+    }
+  }
+  for (i = 0; i < 16; i += 1) {
+    Render.drawRect(ctx, i * 60 + (i % 2) * 18, 372, 24, 4, "#ffffff");
+  }
+  for (i = 0; i < 40; i += 1) {
+    Render.drawRect(ctx, (i * 53) % 940, 414 + (i * 37) % 120, 3, 3, i % 2 ? "#e6d2a8" : "#fbf0d6");
+  }
+  Render.drawRect(ctx, 60, 250, 14, 170, "#8a5a34");
+  for (i = 0; i < 3; i += 1) {
+    Render.drawRect(ctx, 60, 290 + i * 40, 14, 4, "#6b4226");
+  }
+  for (k = 0; k < 5; k += 1) {
+    Render.drawEllipse(ctx, 67, 248, 54, 16, (k - 2) * 0.6, "#2d6a4f");
+  }
+  ctx.beginPath(); ctx.arc(56, 262, 7, 0, 2 * Math.PI); ctx.fillStyle = "#5a3a24"; ctx.fill();
+  ctx.beginPath(); ctx.arc(70, 266, 7, 0, 2 * Math.PI); ctx.fillStyle = "#5a3a24"; ctx.fill();
+
+  Render.drawRect(ctx, 880, 230, 14, 190, "#8a5a34");
+  for (i = 0; i < 3; i += 1) {
+    Render.drawRect(ctx, 880, 270 + i * 40, 14, 4, "#6b4226");
+  }
+  for (k = 0; k < 5; k += 1) {
+    Render.drawEllipse(ctx, 887, 228, 54, 16, (k - 2) * 0.6, "#2d6a4f");
+  }
+  return surface.canvas;
+};
+
+Render.drawWinScreen = function (ctx, state) {
+  ctx.drawImage(Render.cache.beach, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(Render.cache.javi.cheering.right, 382, 334, 96, 136);
+  ctx.drawImage(Render.cache.emmy.cheering.right, 498, 358, 80, 112);
+  ctx.font = "56px 'Segoe UI Emoji', 'Segoe UI', sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("\uD83C\uDF4E", 566, 372);
+  ctx.textAlign = "left";
+
+  Render.drawRect(ctx, 250, 120, 460, 96, "#1d1d1d");
+  ctx.beginPath();
+  ctx.moveTo(516, 212);
+  ctx.lineTo(566, 212);
+  ctx.lineTo(532, 268);
+  ctx.closePath();
+  ctx.fillStyle = "#1d1d1d";
+  ctx.fill();
+  Render.drawRect(ctx, 254, 124, 452, 88, "#ffffff");
+  ctx.beginPath();
+  ctx.moveTo(522, 208);
+  ctx.lineTo(558, 208);
+  ctx.lineTo(532, 258);
+  ctx.closePath();
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+  ctx.fillStyle = "#1d1d1d";
+  ctx.textAlign = "center";
+  ctx.font = "bold 40px 'Segoe UI', sans-serif";
+  ctx.fillText("It's snack time!", 480, 184);
+  ctx.fillStyle = "#4a3418";
+  ctx.font = "bold 32px 'Segoe UI', sans-serif";
+  ctx.fillText("You took back " + state.applesTaken + " of " + Config.appleCount + " apples", 480, 512);
+  ctx.textAlign = "left";
+};
+
 Render.buildCache = function () {
   var cache = {
     emmy: { walk: [] },
@@ -236,10 +356,12 @@ Render.buildCache = function () {
   cache.emmy.jump = Render.buildEmmySprite(0, "jump");
   cache.emmy.fall = Render.buildEmmySprite(0, "fall");
   cache.emmy.scream = Render.buildEmmySprite(0, "scream");
+  cache.emmy.cheering = Render.buildEmmySprite(0, "cheer");
   cache.javi.standing = cache.javi.walk[0];
   cache.javi.jump = Render.buildJaviSprite(0, "jump");
   cache.javi.fall = Render.buildJaviSprite(0, "fall");
   cache.javi.kick = Render.buildJaviSprite(0, "kick");
+  cache.javi.cheering = Render.buildJaviSprite(0, "cheer");
 
   surface = Render.createSurface(32, 32);
   Render.drawRect(surface.context, 0, 0, 32, 32, "#6b4423");
@@ -261,6 +383,7 @@ Render.buildCache = function () {
   cache.backgrounds.push(Render.buildBackdrop("hills", 0.15));
   cache.backgrounds.push(Render.buildBackdrop("canopy", 0.35));
   cache.backgrounds.push(Render.buildBackdrop("fronds", 0.6));
+  cache.beach = Render.buildBeach();
   for (i = 0; i < 30; i += 1) {
     Render.trail[i] = { x: 0, y: 0, facing: 1, onGround: true, vy: 0 };
   }
@@ -381,13 +504,12 @@ Render.updateTrail = function (kid) {
     current = previous;
   }
   if (point === null) {
-    point = {
-      x: x - 26 * kid.facing,
-      y: y,
-      facing: kid.facing,
-      onGround: true,
-      vy: 0
-    };
+    point = Render.fallbackPoint;
+    point.x = x - 26 * kid.facing;
+    point.y = y;
+    point.facing = kid.facing;
+    point.onGround = true;
+    point.vy = 0;
   }
   return point;
 };
@@ -420,6 +542,10 @@ Render.draw = function (ctx, state) {
   ctx.imageSmoothingEnabled = false;
   if (Render.cache === null) {
     Render.cache = Render.buildCache();
+  }
+  if (state.won) {
+    Render.drawWinScreen(ctx, state);
+    return;
   }
   cameraX = Math.floor(Math.max(0, Math.min(6720, kid.x + kid.width / 2 - 480)));
   first = Math.max(0, Level.colAt(cameraX) - 1);
@@ -537,16 +663,5 @@ Render.draw = function (ctx, state) {
   ctx.fillStyle = "#b7e4c7";
   ctx.font = "14px 'Segoe UI Emoji', 'Segoe UI', sans-serif";
   ctx.fillText("Arrows or A and D to move, Space to jump, Shift to swap, F for the ball or the scream", 16, 528);
-  if (state.won) {
-    ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
-    ctx.fillRect(0, 0, 960, 540);
-    ctx.fillStyle = "#ffffff";
-    ctx.textAlign = "center";
-    ctx.font = "36px 'Segoe UI Emoji', 'Segoe UI', sans-serif";
-    ctx.fillText("Apples recovered", 480, 260);
-    ctx.font = "28px 'Segoe UI Emoji', 'Segoe UI', sans-serif";
-    ctx.fillText(state.applesTaken + " of " + Config.appleCount, 480, 302);
-    ctx.textAlign = "left";
-  }
   Render.lastX = kid.x;
 };
