@@ -427,14 +427,15 @@ registerTest("Game.update expires immunity and the next touch costs a kid", func
   assertEqual("javi", state.active, "active kid");
 });
 
-registerTest("LevelData.buildState builds every enemy to fill its tile", function () {
+registerTest("LevelData.buildState builds every enemy to the configured size with its feet on the floor", function () {
   var state = LevelData.buildState();
   var count = 0;
   var i;
-  assertEqual(32, state.enemies[0].height, "first enemy height");
-  assertEqual(0, state.enemies[0].y % Config.tileSize, "first enemy y alignment");
+  assertEqual(36, state.enemies[0].height, "first enemy height");
+  assertEqual(27, state.enemies[0].width, "first enemy width");
+  assertEqual(0, (state.enemies[0].y + state.enemies[0].height) % Config.tileSize, "first enemy feet alignment");
   for (i = 0; i < state.enemies.length; i += 1) {
-    if (state.enemies[i].height !== 32 || state.enemies[i].y % Config.tileSize !== 0) {
+    if (state.enemies[i].height !== 36 || state.enemies[i].width !== 27 || (state.enemies[i].y + state.enemies[i].height) % Config.tileSize !== 0) {
       count += 1;
     }
   }

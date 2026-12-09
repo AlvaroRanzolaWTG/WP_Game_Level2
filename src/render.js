@@ -1,146 +1,150 @@
 var Render = {};
 Render.cache = null;
 Render.lastX = -1;
+Render.trail = [];
+Render.trailIndex = 0;
+Render.trailReady = false;
+Render.followerLastX = -1;
 
-function drawRect(ctx, x, y, width, height, color) {
+Render.drawRect = function (ctx, x, y, width, height, color) {
   ctx.fillStyle = color;
   ctx.fillRect(x, y, width, height);
-}
+};
 
-function createSurface(width, height) {
+Render.createSurface = function (width, height) {
   var canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
   var ctx = canvas.getContext("2d");
   ctx.imageSmoothingEnabled = false;
   return { canvas: canvas, context: ctx };
-}
+};
 
-function mirrorCanvas(original, width, height) {
-  var surface = createSurface(width, height);
+Render.mirrorCanvas = function (original, width, height) {
+  var surface = Render.createSurface(width, height);
   surface.context.translate(width, 0);
   surface.context.scale(-1, 1);
   surface.context.drawImage(original, 0, 0);
   return surface.canvas;
-}
+};
 
-function makeSprite(width, height, draw) {
-  var surface = createSurface(width, height);
+Render.makeSprite = function (width, height, draw) {
+  var surface = Render.createSurface(width, height);
   draw(surface.context);
   return {
     right: surface.canvas,
-    left: mirrorCanvas(surface.canvas, width, height)
+    left: Render.mirrorCanvas(surface.canvas, width, height)
   };
-}
+};
 
-function buildEmmySprite(swing, pose) {
-  return makeSprite(20, 28, function (ctx) {
+Render.buildEmmySprite = function (swing, pose) {
+  return Render.makeSprite(20, 28, function (ctx) {
     var mouthIsScream = pose === "scream";
-    drawRect(ctx, 3, 0, 14, 12, "#f0c04a");
-    drawRect(ctx, 5, 3, 10, 8, "#f7dcc0");
-    drawRect(ctx, 5, 2, 10, 3, "#d2a022");
-    drawRect(ctx, 1, 4, 3, 3, "#f0c04a");
-    drawRect(ctx, 16, 4, 3, 3, "#f0c04a");
-    drawRect(ctx, 1, 8, 3, 3, "#d2a022");
-    drawRect(ctx, 16, 8, 3, 3, "#d2a022");
-    drawRect(ctx, 7, 6, 2, 2, "#2f6fd0");
-    drawRect(ctx, 11, 6, 2, 2, "#2f6fd0");
+    Render.drawRect(ctx, 3, 0, 14, 12, "#f0c04a");
+    Render.drawRect(ctx, 5, 3, 10, 8, "#f7dcc0");
+    Render.drawRect(ctx, 5, 2, 10, 3, "#d2a022");
+    Render.drawRect(ctx, 1, 4, 3, 3, "#f0c04a");
+    Render.drawRect(ctx, 16, 4, 3, 3, "#f0c04a");
+    Render.drawRect(ctx, 1, 8, 3, 3, "#d2a022");
+    Render.drawRect(ctx, 16, 8, 3, 3, "#d2a022");
+    Render.drawRect(ctx, 7, 6, 2, 2, "#2f6fd0");
+    Render.drawRect(ctx, 11, 6, 2, 2, "#2f6fd0");
     if (mouthIsScream) {
-      drawRect(ctx, 8, 8, 5, 4, "#8a3a3a");
+      Render.drawRect(ctx, 8, 8, 5, 4, "#8a3a3a");
     } else {
-      drawRect(ctx, 8, 9, 4, 1, "#e0b995");
+      Render.drawRect(ctx, 8, 9, 4, 1, "#e0b995");
     }
-    drawRect(ctx, 4, 12, 12, 9, "#e2615f");
-    drawRect(ctx, 4, 18, 12, 3, "#bc4442");
+    Render.drawRect(ctx, 4, 12, 12, 9, "#e2615f");
+    Render.drawRect(ctx, 4, 18, 12, 3, "#bc4442");
     if (pose === "jump") {
-      drawRect(ctx, 2, 10, 2, 6, "#f7dcc0");
-      drawRect(ctx, 16, 10, 2, 6, "#f7dcc0");
-      drawRect(ctx, 5, 21, 4, 3, "#f7dcc0");
-      drawRect(ctx, 11, 21, 4, 4, "#f7dcc0");
-      drawRect(ctx, 5, 24, 4, 2, "#6b4226");
-      drawRect(ctx, 11, 25, 4, 2, "#6b4226");
+      Render.drawRect(ctx, 2, 10, 2, 6, "#f7dcc0");
+      Render.drawRect(ctx, 16, 10, 2, 6, "#f7dcc0");
+      Render.drawRect(ctx, 5, 21, 4, 3, "#f7dcc0");
+      Render.drawRect(ctx, 11, 21, 4, 4, "#f7dcc0");
+      Render.drawRect(ctx, 5, 24, 4, 2, "#6b4226");
+      Render.drawRect(ctx, 11, 25, 4, 2, "#6b4226");
     } else {
       if (pose === "fall") {
-        drawRect(ctx, 0, 14, 4, 2, "#f7dcc0");
-        drawRect(ctx, 16, 14, 4, 2, "#f7dcc0");
+        Render.drawRect(ctx, 0, 14, 4, 2, "#f7dcc0");
+        Render.drawRect(ctx, 16, 14, 4, 2, "#f7dcc0");
       } else if (pose === "scream") {
-        drawRect(ctx, 2, 15, 2, 6, "#f7dcc0");
-        drawRect(ctx, 16, 15, 2, 6, "#f7dcc0");
+        Render.drawRect(ctx, 2, 15, 2, 6, "#f7dcc0");
+        Render.drawRect(ctx, 16, 15, 2, 6, "#f7dcc0");
       } else {
-        drawRect(ctx, 2, 13 + swing, 2, 6, "#f7dcc0");
-        drawRect(ctx, 16, 13 - swing, 2, 6, "#f7dcc0");
+        Render.drawRect(ctx, 2, 13 + swing, 2, 6, "#f7dcc0");
+        Render.drawRect(ctx, 16, 13 - swing, 2, 6, "#f7dcc0");
       }
-      drawRect(ctx, 5, 21, 4, 4 + swing, "#f7dcc0");
-      drawRect(ctx, 11, 21, 4, 4 - swing, "#f7dcc0");
-      drawRect(ctx, 5, 25 + swing, 4, 2, "#6b4226");
-      drawRect(ctx, 11, 25 - swing, 4, 2, "#6b4226");
+      Render.drawRect(ctx, 5, 21, 4, 4 + swing, "#f7dcc0");
+      Render.drawRect(ctx, 11, 21, 4, 4 - swing, "#f7dcc0");
+      Render.drawRect(ctx, 5, 25 + swing, 4, 2, "#6b4226");
+      Render.drawRect(ctx, 11, 25 - swing, 4, 2, "#6b4226");
     }
   });
-}
+};
 
-function buildJaviSprite(swing, pose) {
-  return makeSprite(24, 34, function (ctx) {
-    drawRect(ctx, 4, 0, 16, 8, "#3c2a20");
-    drawRect(ctx, 6, 3, 12, 9, "#f7dcc0");
-    drawRect(ctx, 6, 2, 12, 3, "#3c2a20");
-    drawRect(ctx, 4, 6, 2, 5, "#3c2a20");
-    drawRect(ctx, 18, 6, 2, 5, "#3c2a20");
-    drawRect(ctx, 8, 7, 2, 2, "#5a3a20");
-    drawRect(ctx, 14, 7, 2, 2, "#5a3a20");
-    drawRect(ctx, 10, 10, 4, 1, "#e0b995");
-    drawRect(ctx, 9, 12, 6, 2, "#f7dcc0");
-    drawRect(ctx, 3, 14, 18, 10, "#3f7fd0");
-    drawRect(ctx, 3, 21, 18, 3, "#2d61a6");
+Render.buildJaviSprite = function (swing, pose) {
+  return Render.makeSprite(24, 34, function (ctx) {
+    Render.drawRect(ctx, 4, 0, 16, 8, "#3c2a20");
+    Render.drawRect(ctx, 6, 3, 12, 9, "#f7dcc0");
+    Render.drawRect(ctx, 6, 2, 12, 3, "#3c2a20");
+    Render.drawRect(ctx, 4, 6, 2, 5, "#3c2a20");
+    Render.drawRect(ctx, 18, 6, 2, 5, "#3c2a20");
+    Render.drawRect(ctx, 8, 7, 2, 2, "#5a3a20");
+    Render.drawRect(ctx, 14, 7, 2, 2, "#5a3a20");
+    Render.drawRect(ctx, 10, 10, 4, 1, "#e0b995");
+    Render.drawRect(ctx, 9, 12, 6, 2, "#f7dcc0");
+    Render.drawRect(ctx, 3, 14, 18, 10, "#3f7fd0");
+    Render.drawRect(ctx, 3, 21, 18, 3, "#2d61a6");
     if (pose === "jump") {
-      drawRect(ctx, 1, 11, 2, 7, "#f7dcc0");
-      drawRect(ctx, 21, 11, 2, 7, "#f7dcc0");
+      Render.drawRect(ctx, 1, 11, 2, 7, "#f7dcc0");
+      Render.drawRect(ctx, 21, 11, 2, 7, "#f7dcc0");
     } else if (pose === "fall") {
-      drawRect(ctx, 0, 16, 4, 2, "#f7dcc0");
-      drawRect(ctx, 20, 16, 4, 2, "#f7dcc0");
+      Render.drawRect(ctx, 0, 16, 4, 2, "#f7dcc0");
+      Render.drawRect(ctx, 20, 16, 4, 2, "#f7dcc0");
     } else if (pose === "kick") {
-      drawRect(ctx, 1, 16, 2, 7, "#f7dcc0");
-      drawRect(ctx, 21, 13, 2, 7, "#f7dcc0");
+      Render.drawRect(ctx, 1, 16, 2, 7, "#f7dcc0");
+      Render.drawRect(ctx, 21, 13, 2, 7, "#f7dcc0");
     } else {
-      drawRect(ctx, 1, 15 + swing, 2, 7, "#f7dcc0");
-      drawRect(ctx, 21, 15 - swing, 2, 7, "#f7dcc0");
+      Render.drawRect(ctx, 1, 15 + swing, 2, 7, "#f7dcc0");
+      Render.drawRect(ctx, 21, 15 - swing, 2, 7, "#f7dcc0");
     }
-    drawRect(ctx, 4, 24, 16, 5, "#30405a");
+    Render.drawRect(ctx, 4, 24, 16, 5, "#30405a");
     if (pose === "kick") {
-      drawRect(ctx, 5, 29, 6, 2, "#f7dcc0");
-      drawRect(ctx, 13, 28, 9, 3, "#f7dcc0");
-      drawRect(ctx, 5, 31, 6, 2, "#6b4226");
-      drawRect(ctx, 20, 28, 4, 3, "#6b4226");
+      Render.drawRect(ctx, 5, 29, 6, 2, "#f7dcc0");
+      Render.drawRect(ctx, 13, 28, 9, 3, "#f7dcc0");
+      Render.drawRect(ctx, 5, 31, 6, 2, "#6b4226");
+      Render.drawRect(ctx, 20, 28, 4, 3, "#6b4226");
     } else {
-      drawRect(ctx, 5, 29, 6, 2 + swing, "#f7dcc0");
-      drawRect(ctx, 13, 29, 6, 2 - swing, "#f7dcc0");
-      drawRect(ctx, 5, 31 + swing, 6, 2, "#6b4226");
-      drawRect(ctx, 13, 31 - swing, 6, 2, "#6b4226");
+      Render.drawRect(ctx, 5, 29, 6, 2 + swing, "#f7dcc0");
+      Render.drawRect(ctx, 13, 29, 6, 2 - swing, "#f7dcc0");
+      Render.drawRect(ctx, 5, 31 + swing, 6, 2, "#6b4226");
+      Render.drawRect(ctx, 13, 31 - swing, 6, 2, "#6b4226");
     }
   });
-}
+};
 
-function buildLizardSprite(lift) {
-  return makeSprite(24, 32, function (ctx) {
-    var leftFootHeight = lift === 2 ? 5 : 7;
-    var rightFootHeight = lift === -2 ? 5 : 7;
-    drawRect(ctx, 0, 12, 5, 4, "#3d7a33");
-    drawRect(ctx, 5, 0, 14, 11, "#59a64a");
-    drawRect(ctx, 16, 5, 8, 5, "#59a64a");
-    drawRect(ctx, 19, 10, 2, 2, "#ffffff");
-    drawRect(ctx, 22, 10, 2, 2, "#ffffff");
-    drawRect(ctx, 9, 3, 4, 4, "#ffffff");
-    drawRect(ctx, 10, 4, 2, 2, "#1d1d1d");
-    drawRect(ctx, 4, 11, 16, 14, "#59a64a");
-    drawRect(ctx, 7, 13, 10, 11, "#d7e8a8");
-    drawRect(ctx, 5, 10, 3, 3, "#3d7a33");
-    drawRect(ctx, 9, 9, 3, 3, "#3d7a33");
-    drawRect(ctx, 13, 9, 3, 3, "#3d7a33");
-    drawRect(ctx, 5, 25, 5, leftFootHeight, "#3d7a33");
-    drawRect(ctx, 13, 25, 5, rightFootHeight, "#3d7a33");
+Render.buildLizardSprite = function (lift) {
+  return Render.makeSprite(27, 36, function (ctx) {
+    var leftFootHeight = lift === 2 ? 6 : 8;
+    var rightFootHeight = lift === -2 ? 6 : 8;
+    Render.drawRect(ctx, 0, 13, 6, 5, "#3d7a33");
+    Render.drawRect(ctx, 6, 0, 15, 12, "#59a64a");
+    Render.drawRect(ctx, 18, 6, 9, 5, "#59a64a");
+    Render.drawRect(ctx, 21, 11, 2, 2, "#ffffff");
+    Render.drawRect(ctx, 24, 11, 2, 2, "#ffffff");
+    Render.drawRect(ctx, 10, 3, 5, 5, "#ffffff");
+    Render.drawRect(ctx, 11, 4, 2, 2, "#1d1d1d");
+    Render.drawRect(ctx, 4, 12, 18, 16, "#59a64a");
+    Render.drawRect(ctx, 8, 15, 11, 12, "#d7e8a8");
+    Render.drawRect(ctx, 6, 11, 3, 3, "#3d7a33");
+    Render.drawRect(ctx, 10, 10, 3, 3, "#3d7a33");
+    Render.drawRect(ctx, 14, 10, 3, 3, "#3d7a33");
+    Render.drawRect(ctx, 6, 28, 6, leftFootHeight, "#3d7a33");
+    Render.drawRect(ctx, 15, 28, 6, rightFootHeight, "#3d7a33");
   });
-}
+};
 
-function drawEllipse(ctx, x, y, width, height, rotation, color) {
+Render.drawEllipse = function (ctx, x, y, width, height, rotation, color) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(rotation);
@@ -150,9 +154,9 @@ function drawEllipse(ctx, x, y, width, height, rotation, color) {
   ctx.fillStyle = color;
   ctx.fill();
   ctx.restore();
-}
+};
 
-function drawHill(ctx, x, y) {
+Render.drawHill = function (ctx, x, y) {
   ctx.beginPath();
   ctx.moveTo(x, y);
   ctx.lineTo(x - 90, 476);
@@ -160,10 +164,10 @@ function drawHill(ctx, x, y) {
   ctx.closePath();
   ctx.fillStyle = "#5f9c7f";
   ctx.fill();
-}
+};
 
-function buildBackdrop(kind, factor) {
-  var surface = createSurface(960, 476);
+Render.buildBackdrop = function (kind, factor) {
+  var surface = Render.createSurface(960, 476);
   var ctx = surface.context;
   var i;
   var k;
@@ -171,15 +175,15 @@ function buildBackdrop(kind, factor) {
   var y;
   var copy;
   if (kind === "sky") {
-    drawRect(ctx, 0, 0, 960, 476, "#9ad1e5");
-    drawRect(ctx, 0, 0, 960, 140, "#b8e0ea");
+    Render.drawRect(ctx, 0, 0, 960, 476, "#9ad1e5");
+    Render.drawRect(ctx, 0, 0, 960, 140, "#b8e0ea");
   } else if (kind === "hills") {
-    drawRect(ctx, 0, 430, 960, 46, "#5f9c7f");
+    Render.drawRect(ctx, 0, 430, 960, 46, "#5f9c7f");
     for (i = 0; i < 8; i += 1) {
       x = i * 120 + 60;
       y = 300 + (i % 3) * 18;
       for (copy = -1; copy <= 0; copy += 1) {
-        drawHill(ctx, x + copy * 960, y);
+        Render.drawHill(ctx, x + copy * 960, y);
       }
     }
   } else if (kind === "canopy") {
@@ -187,7 +191,7 @@ function buildBackdrop(kind, factor) {
       x = i * 120 + 30;
       for (copy = -1; copy <= 0; copy += 1) {
         y = x + copy * 960;
-        drawRect(ctx, y + 26, 340, 10, 136, "#3a5a40");
+        Render.drawRect(ctx, y + 26, 340, 10, 136, "#3a5a40");
         ctx.beginPath();
         ctx.arc(y + 31, 336, 34, 0, 2 * Math.PI);
         ctx.fillStyle = "#40916c";
@@ -203,15 +207,15 @@ function buildBackdrop(kind, factor) {
       x = i * 160 + 40;
       for (copy = -1; copy <= 0; copy += 1) {
         for (k = 0; k < 5; k += 1) {
-          drawEllipse(ctx, x + copy * 960 + 40, 452, 30, 9, (k - 2) * 0.5, "#1b4332");
+          Render.drawEllipse(ctx, x + copy * 960 + 40, 452, 30, 9, (k - 2) * 0.5, "#1b4332");
         }
       }
     }
   }
   return { canvas: surface.canvas, factor: factor };
-}
+};
 
-function buildCache() {
+Render.buildCache = function () {
   var cache = {
     emmy: { walk: [] },
     javi: { walk: [] },
@@ -224,43 +228,46 @@ function buildCache() {
   var i;
 
   for (i = 0; i < 4; i += 1) {
-    cache.emmy.walk[i] = buildEmmySprite(swings[i], "walk");
-    cache.javi.walk[i] = buildJaviSprite(swings[i], "walk");
-    cache.lizard.walk[i] = buildLizardSprite(lifts[i]);
+    cache.emmy.walk[i] = Render.buildEmmySprite(swings[i], "walk");
+    cache.javi.walk[i] = Render.buildJaviSprite(swings[i], "walk");
+    cache.lizard.walk[i] = Render.buildLizardSprite(lifts[i]);
   }
   cache.emmy.standing = cache.emmy.walk[0];
-  cache.emmy.jump = buildEmmySprite(0, "jump");
-  cache.emmy.fall = buildEmmySprite(0, "fall");
-  cache.emmy.scream = buildEmmySprite(0, "scream");
+  cache.emmy.jump = Render.buildEmmySprite(0, "jump");
+  cache.emmy.fall = Render.buildEmmySprite(0, "fall");
+  cache.emmy.scream = Render.buildEmmySprite(0, "scream");
   cache.javi.standing = cache.javi.walk[0];
-  cache.javi.jump = buildJaviSprite(0, "jump");
-  cache.javi.fall = buildJaviSprite(0, "fall");
-  cache.javi.kick = buildJaviSprite(0, "kick");
+  cache.javi.jump = Render.buildJaviSprite(0, "jump");
+  cache.javi.fall = Render.buildJaviSprite(0, "fall");
+  cache.javi.kick = Render.buildJaviSprite(0, "kick");
 
-  surface = createSurface(32, 32);
-  drawRect(surface.context, 0, 0, 32, 32, "#6b4423");
+  surface = Render.createSurface(32, 32);
+  Render.drawRect(surface.context, 0, 0, 32, 32, "#6b4423");
   for (i = 0; i < 14; i += 1) {
-    drawRect(surface.context, (i * 37) % 30, (i * 53) % 29, 2, 2, i % 2 ? "#78492a" : "#9a6b42");
+    Render.drawRect(surface.context, (i * 37) % 30, (i * 53) % 29, 2, 2, i % 2 ? "#78492a" : "#9a6b42");
   }
   cache.plainTile = surface.canvas;
 
-  surface = createSurface(32, 36);
+  surface = Render.createSurface(32, 36);
   surface.context.drawImage(cache.plainTile, 0, 4);
-  drawRect(surface.context, 0, 4, 32, 5, "#4caf50");
-  drawRect(surface.context, 0, 8, 32, 2, "#3f9142");
+  Render.drawRect(surface.context, 0, 4, 32, 5, "#4caf50");
+  Render.drawRect(surface.context, 0, 8, 32, 2, "#3f9142");
   for (i = 0; i < 6; i += 1) {
-    drawRect(surface.context, 2 + i * 5, 4 - (i % 3 === 0 ? 3 : 2), 2, i % 3 === 0 ? 3 : 2, "#5fbf5f");
+    Render.drawRect(surface.context, 2 + i * 5, 4 - (i % 3 === 0 ? 3 : 2), 2, i % 3 === 0 ? 3 : 2, "#5fbf5f");
   }
   cache.cappedTile = surface.canvas;
 
-  cache.backgrounds.push(buildBackdrop("sky", 0));
-  cache.backgrounds.push(buildBackdrop("hills", 0.15));
-  cache.backgrounds.push(buildBackdrop("canopy", 0.35));
-  cache.backgrounds.push(buildBackdrop("fronds", 0.6));
+  cache.backgrounds.push(Render.buildBackdrop("sky", 0));
+  cache.backgrounds.push(Render.buildBackdrop("hills", 0.15));
+  cache.backgrounds.push(Render.buildBackdrop("canopy", 0.35));
+  cache.backgrounds.push(Render.buildBackdrop("fronds", 0.6));
+  for (i = 0; i < 30; i += 1) {
+    Render.trail[i] = { x: 0, y: 0, facing: 1, onGround: true, vy: 0 };
+  }
   return cache;
-}
+};
 
-function selectKidSprite(kid, state, walking, frame) {
+Render.selectKidSprite = function (kid, state, walking, frame) {
   var age = Config.screamCooldownMs - state.screamCooldownMs;
   var sprites = state.active === "emmy" ? Render.cache.emmy : Render.cache.javi;
   if (!kid.onGround && kid.vy < 0) {
@@ -279,9 +286,9 @@ function selectKidSprite(kid, state, walking, frame) {
     return sprites.walk[frame];
   }
   return sprites.standing;
-}
+};
 
-function drawScreamBurst(ctx, kid, state, cameraX) {
+Render.drawScreamBurst = function (ctx, kid, state, cameraX) {
   var age = Config.screamCooldownMs - state.screamCooldownMs;
   var centerX;
   var centerY;
@@ -322,10 +329,77 @@ function drawScreamBurst(ctx, kid, state, cameraX) {
     }
   }
   ctx.globalAlpha = 1;
-}
+};
+
+Render.updateTrail = function (kid) {
+  var x = kid.x + kid.width / 2;
+  var y = kid.y + kid.height;
+  var newestIndex;
+  var newest;
+  var record;
+  var current;
+  var previous;
+  var distance = 0;
+  var point = null;
+  var i;
+  if (!Render.trailReady) {
+    newestIndex = 0;
+  } else {
+    newestIndex = (Render.trailIndex + 29) % 30;
+    newest = Render.trail[newestIndex];
+  }
+  if (!Render.trailReady || Math.abs(x - newest.x) + Math.abs(y - newest.y) > 64) {
+    for (i = 0; i < 30; i += 1) {
+      record = Render.trail[i];
+      record.x = x;
+      record.y = y;
+      record.facing = kid.facing;
+      record.onGround = kid.onGround;
+      record.vy = kid.vy;
+    }
+    Render.trailIndex = 0;
+    Render.trailReady = true;
+    newestIndex = 29;
+  } else {
+    record = Render.trail[Render.trailIndex];
+    record.x = x;
+    record.y = y;
+    record.facing = kid.facing;
+    record.onGround = kid.onGround;
+    record.vy = kid.vy;
+    Render.trailIndex = (Render.trailIndex + 1) % 30;
+    newestIndex = (Render.trailIndex + 29) % 30;
+  }
+  current = Render.trail[newestIndex];
+  for (i = 1; i < 30; i += 1) {
+    previous = Render.trail[(newestIndex - i + 30) % 30];
+    distance += Math.abs(current.x - previous.x) + Math.abs(current.y - previous.y);
+    if (distance >= 26) {
+      point = previous;
+      break;
+    }
+    current = previous;
+  }
+  if (point === null) {
+    point = {
+      x: x - 26 * kid.facing,
+      y: y,
+      facing: kid.facing,
+      onGround: true,
+      vy: 0
+    };
+  }
+  return point;
+};
 
 Render.draw = function (ctx, state) {
   var kid = state.kids[state.active];
+  var other = state.kids[state.active === "emmy" ? "javi" : "emmy"];
+  var followerPoint;
+  var followerWalking;
+  var followerFrame;
+  var followerSprites;
+  var followerSprite;
   var cameraX;
   var first;
   var last;
@@ -345,11 +419,13 @@ Render.draw = function (ctx, state) {
   var j;
   ctx.imageSmoothingEnabled = false;
   if (Render.cache === null) {
-    Render.cache = buildCache();
+    Render.cache = Render.buildCache();
   }
   cameraX = Math.floor(Math.max(0, Math.min(6720, kid.x + kid.width / 2 - 480)));
   first = Math.max(0, Level.colAt(cameraX) - 1);
   last = Math.min(239, Level.colAt(cameraX + 960) + 1);
+  followerPoint = Render.updateTrail(kid);
+  followerWalking = followerPoint.x !== Render.followerLastX;
 
   ctx.fillStyle = "#1b4332";
   ctx.fillRect(0, 0, 960, 540);
@@ -377,7 +453,7 @@ Render.draw = function (ctx, state) {
       x = col * Config.tileSize - cameraX;
       y = row * Config.tileSize - 100;
       if (cell === "C") {
-        drawRect(ctx, x, y, 4, 32, "#f1faee");
+        Render.drawRect(ctx, x, y, 4, 32, "#f1faee");
         ctx.fillStyle = "#e63946";
         ctx.beginPath();
         ctx.moveTo(x + 4, y);
@@ -422,13 +498,33 @@ Render.draw = function (ctx, state) {
     ctx.font = "16px 'Segoe UI Emoji', 'Segoe UI', sans-serif";
     ctx.fillText("\u26BD", state.ball.x - cameraX, state.ball.y - 100 + state.ball.height);
   }
+  if (other.alive) {
+    if (!followerPoint.onGround && followerPoint.vy < 0) {
+      followerSprite = (state.active === "emmy" ? Render.cache.javi : Render.cache.emmy).jump;
+    } else if (!followerPoint.onGround) {
+      followerSprite = (state.active === "emmy" ? Render.cache.javi : Render.cache.emmy).fall;
+    } else {
+      followerSprites = state.active === "emmy" ? Render.cache.javi : Render.cache.emmy;
+      if (followerWalking) {
+        followerFrame = Math.floor(Math.abs(followerPoint.x) / 8) % 4;
+        followerSprite = followerSprites.walk[followerFrame];
+      } else {
+        followerSprite = followerSprites.standing;
+      }
+    }
+    x = followerPoint.x - other.width / 2 - cameraX;
+    y = followerPoint.y - other.height - 100;
+    ctx.drawImage(followerPoint.facing === -1 ? followerSprite.left : followerSprite.right, x, y, other.width, other.height);
+  }
+  Render.followerLastX = followerPoint.x;
+
   frame = Math.floor(Math.abs(kid.x) / 8) % 4;
   walking = kid.x !== Render.lastX;
-  sprite = selectKidSprite(kid, state, walking, frame);
+  sprite = Render.selectKidSprite(kid, state, walking, frame);
   x = kid.x - cameraX;
   y = kid.y - 100;
   ctx.drawImage(kid.facing === -1 ? sprite.left : sprite.right, x, y, kid.width, kid.height);
-  drawScreamBurst(ctx, kid, state, cameraX);
+  Render.drawScreamBurst(ctx, kid, state, cameraX);
 
   ctx.fillStyle = "#ffffff";
   ctx.textAlign = "left";
