@@ -426,3 +426,41 @@ registerTest("Game.update expires immunity and the next touch costs a kid", func
   assertEqual(false, state.kids.emmy.alive, "Emmy alive after immunity");
   assertEqual("javi", state.active, "active kid");
 });
+
+registerTest("LevelData.buildState builds every enemy to fill its tile", function () {
+  var state = LevelData.buildState();
+  var count = 0;
+  var i;
+  assertEqual(32, state.enemies[0].height, "first enemy height");
+  assertEqual(0, state.enemies[0].y % Config.tileSize, "first enemy y alignment");
+  for (i = 0; i < state.enemies.length; i += 1) {
+    if (state.enemies[i].height !== 32 || state.enemies[i].y % Config.tileSize !== 0) {
+      count += 1;
+    }
+  }
+  assertEqual(0, count, "misaligned enemy count");
+});
+
+registerTest("A kid landing on an enemy's head stomps it", function () {
+  var state = makeState();
+  state.enemies.push({
+    x: 100,
+    y: 192 - Config.enemyHeight,
+    width: Config.enemyWidth,
+    height: Config.enemyHeight,
+    vx: 0, alive: true, annoyedMs: 0
+  });
+  state.kids.emmy.x = 104;
+  state.kids.emmy.y = 137;
+  state.kids.emmy.vy = 300;
+  state.kids.emmy.alive = true;
+  state.active = "emmy";
+  state.kids.javi.alive = true;
+  state.kids.javi.x = 500;
+  state.kids.javi.y = 0;
+  state.invulnMs = 0;
+  state.screamCooldownMs = 0;
+  assertEqual("stomp", Enemies.collide(state, 0), "collision result");
+  assertEqual(false, state.enemies[0].alive, "enemy alive");
+  assertEqual(-520, state.kids.emmy.vy, "Emmy vy");
+});

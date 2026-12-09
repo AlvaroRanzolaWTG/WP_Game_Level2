@@ -29,7 +29,7 @@ var Config = {
   ballSize: 16,
   enemySpeed: 70,
   enemyWidth: 24,
-  enemyHeight: 24,
+  enemyHeight: 32,
   appleCount: 30,
   starsPerEnemy: 3,
   starOrbitMs: 1200
