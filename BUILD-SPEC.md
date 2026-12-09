@@ -1,8 +1,8 @@
 # Don Kids Gone
 
 **Date:** 2026-12-09
-**Status:** IN PROGRESS, with steps 1, 2, 2b, 3 and 4 done, 36 tests green, the new look reviewed on the running page and the drawing cost measured, and the result not yet played by a human
-**Verified against:** WP_Game_Level2 main dde93e3 plus the step 4 working tree, on 2026-12-09
+**Status:** IN PROGRESS, with steps 1, 2, 2b, 3 and 4 done and 36 tests green, and step 5, the bigger crocs and the follower, written and not yet handed over
+**Verified against:** WP_Game_Level2 main 712b9db on 2026-12-09
 
 ## Summary
 
@@ -82,8 +82,8 @@ This file has 2 parts. Everything from Constraints to Code style is the contract
 | `ballRange` | 400 | px |
 | `ballSize` | 16 | px |
 | `enemySpeed` | 70 | px per second |
-| `enemyWidth` | 24 | px |
-| `enemyHeight` | 32 | px |
+| `enemyWidth` | 27 | px |
+| `enemyHeight` | 36 | px |
 | `appleCount` | 30 | apples in the level |
 | `starsPerEnemy` | 3 | stars |
 | `starOrbitMs` | 1200 | ms per full circle |
@@ -92,7 +92,15 @@ The scream cooldown is deliberately longer than the stun. A cooldown shorter tha
 
 `invulnMs` exists because a hand-over puts the incoming kid exactly where the other one fell, which is inside the enemy that just hit. Without a moment of immunity the second kid dies on the next step and 1 touch costs both. It is granted only by a hurt and by a respawn, never by a swap the player chooses, or holding the swap key would make the pair immortal.
 
-`enemyHeight` is 32 rather than 24 so that an enemy fills its tile exactly and the drawn lizard can stand as tall as it is. A sprite drawn taller than its box lies to the player, who lands on a head that is not there; the box moved to meet the drawing instead. The consequences were measured before the change, by forcing the value in memory against the code at 1813ce0 and reading the results rather than reasoning about them. `Enemies.patrol` is unchanged: at 32 px an enemy standing on a floor still touches exactly 1 row, so it turns at the same walls and the same ledges. A stomp still registers, since a falling kid first overlaps near the top of the box, well above the half-height line that divides a stomp from a hurt, and a side touch at floor level still hurts. A kid standing on the tile directly above an enemy still does not touch it, because `Physics.overlaps` is strict and the 2 edges only meet. The 1 real change is that the hurt box grows 8 px upward, so clearing an enemy in a jump needs 8 px more height, against rises of 123 px and 91 px. Nothing in the level is near that margin.
+The enemy box went from 24 by 24 to 24 by 32 in step 4, so that the drawn croc would not be taller than its own hitbox, and to 27 by 36 in step 5 because the crocs were asked to be bigger. A sprite drawn past its box lies to the player, who lands on a head that is not there, so the box moves with the drawing rather than the other way round. 36 is the height; 27 is 24 scaled by the same 1.125, which keeps the croc's proportions rather than stretching it.
+
+A croc no longer fills exactly 1 tile at 36 px. Its feet still rest on the tile boundary, because `LevelData.buildState` places it at `(row + 1) * tileSize - enemyHeight`, but its head now rises 4 px into the cell above. Every consequence below was measured against the code at 712b9db by forcing the values in memory, with no file changed, rather than reasoned about:
+
+- No croc in the level has a solid cell directly above it, so the 4 px of head never enters a wall. Checked for all 9.
+- The box still fits inside its own cell horizontally: it spans 4 to 31 px of a 32 px cell.
+- `Enemies.patrol` now reads 2 rows instead of 1, since the box spans a tile edge. Over 4000 steps each, all 9 crocs cover the same ground as before to within 3 px, and that difference is the wider box meeting a wall marginally sooner, not the extra row. So no croc's beat changed.
+- A stomp onto the head still returns `"stomp"` with the bounce at -520, a side touch at floor level still returns `"hurt"`, and a kid whose feet rest exactly on the head line still returns `"none"`, because `Physics.overlaps` is strict and the 2 edges only meet.
+- The hurt box is now 12 px taller than it was at 24, so clearing a croc in a jump needs 12 px more height, against rises of 123 px and 91 px. Nothing in the level is near that margin.
 
 Jump heights follow from the numbers, but the continuous arithmetic is not what the game runs. Emmy's 720 squared over 2 times 2000 is 129.6 px and Javi's is 96.1 px; integrated in fixed steps of 1000 / 60 ms with gravity applied before the move, the real rises are 123 px and 91 px, about 5 percent less. Against 32 px tiles exactly 1 step height separates the kids: a surface 3 tiles, 96 px, above its approach, which Emmy clears with 27 px to spare and Javi misses by 5. Nothing reaches 4 tiles. Emmy crosses about 148 px in a jump and Javi about 117 px.
 
@@ -205,7 +213,7 @@ Every row of a fixture grid is the same length, so the grid has a width. A ragge
 
 Every number in a fixture is written as a literal. A fixture never reads `Config`, so a wrong configuration number shows up as a failing test rather than agreeing with itself.
 
-`makeEnemy` stays 24 by 24 after the enemy box grew to 24 by 32. It is the fixture for tests 10, 14, 19, 21 to 24, 33 and 34, which pin rules that hold whatever size the box is: a patrol turns at a wall, a stomp beats a side touch, a hurt hands over. Re-deriving 6 green tests to carry a number they do not test would risk them for nothing. Test 35 is what ties the enemy the game actually builds to the configuration, and it asserts the literal 32 against `LevelData.buildState`, so a wrong configuration number still fails a test. Test 36 is the single deliberate exception to the rule above: it builds its enemy from `Config.enemyHeight` because its subject is the stomp rule at whatever height is configured, so a literal there would make it agree with itself.
+`makeEnemy` stays 24 by 24 while the enemy box moves, through 24 by 32 in step 4 and 27 by 36 in step 5. It is the fixture for tests 10, 14, 19, 21 to 24, 33 and 34, which pin rules that hold whatever size the box is: a patrol turns at a wall, a stomp beats a side touch, a hurt hands over. Re-deriving 6 green tests to carry a number they do not test would risk them for nothing. Test 35 is what ties the enemy the game actually builds to the configuration, and it asserts the literal sizes against `LevelData.buildState`, so a wrong configuration number still fails a test. Test 36 is the single deliberate exception to the rule above: it builds its enemy from `Config.enemyHeight` because its subject is the stomp rule at whatever height is configured, so a literal there would make it agree with itself.
 
 ### Test list
 
@@ -245,7 +253,7 @@ Every number in a fixture is written as a literal. A fixture never reads `Config
 | 32 | `Game.swap` | the incoming kid arrives where the outgoing kid stands, and a swap the player chooses grants no immunity | Emmy at x 100 y 36 with `facing` -1, Javi left at x 0 y 0, both alive, Emmy active, `swap(state)`, then `javi.x` is 98, `javi.y` is 30, `javi.facing` is -1, the result is `"javi"` and `state.invulnMs` is 0 |
 | 33 | `Enemies.collide` | a hurt hands over on the spot and grants immunity | Emmy at x 100 y 36, 1 enemy 24 by 24 at x 100 y 40 with `vx` 0, `collide(state, 0)`, then `state.invulnMs` is 1000, the result is `"hurt"`, `state.active` is `"javi"`, `javi.x` is 98 and `emmy.alive` is false |
 | 34 | `Game.update` | immunity runs out and the next touch costs a kid | Emmy at x 100 y 36, 1 enemy at x 100 y 40 with `vx` 0, `state.invulnMs` 50, 1 call of `update(state, {}, 25)`, then `emmy.alive` is true and `state.invulnMs` is 25; a second identical call, then `emmy.alive` is false and `state.active` is `"javi"` |
-| 35 | `LevelData.buildState` | every enemy in the level fills its tile | `buildState()`, then `enemies[0].height` is 32, `enemies[0].y` is a multiple of `tileSize`, and across all 9 enemies none has a different height or an offset y |
+| 35 | `LevelData.buildState` | every enemy in the level is the configured size with its feet on the floor | `buildState()`, then `enemies[0].height` is 36, `enemies[0].width` is 27, `(enemies[0].y + enemies[0].height) % tileSize` is 0, and across all 9 enemies none has a different size or feet off the boundary |
 | 36 | `Enemies.collide` | a kid landing on an enemy's head stomps it, and the head is where the drawing puts it | 1 enemy at x 100 with `height` `Config.enemyHeight` and `y` 192 minus that height, `vx` 0, built inline rather than with `makeEnemy`; Emmy active at x 104 y 137 with `vy` 300, so her feet are at 165, `collide(state, 0)` returns `"stomp"`, then `enemies[0].alive` is false and `emmy.vy` is -520 |
 
 ## Presentation (steps 3 and 4)
@@ -269,13 +277,16 @@ Step 3 drew every figure as plain rectangles. Step 4 replaces the art with pixel
 - Solid tiles: `#6b4423` earth with a fixed speckle of `#78492a` and `#9a6b42` so a wall is not a flat slab, and a `#4caf50` grass cap 6 px tall with tufts rising 2 to 3 px above it. The cap is drawn on any tile whose cell above is not solid, which is every cell but `#`, so apples, enemies and markers no longer leave a bare notch in the grass line.
 - Emmy: 20 by 28, pale skin `#f7dcc0`, blonde hair `#f0c04a` with curls framing her face, a red dress `#e2615f` shaded `#bc4442` at the hem, blue eyes `#2f6fd0`, brown shoes. Arms and legs swing through the 4 frame cycle.
 - Javi: 24 by 34, the same pale skin as Emmy, dark hair `#3c2a20` as a cap with sideburns, a blue shirt `#3f7fd0` shaded `#2d61a6`, dark shorts `#30405a`, brown boots, brown eyes `#5a3a20`.
-- Enemies: a 24 by 32 lizard that fills its tile, body `#59a64a`, darker ridge and limbs `#3d7a33`, pale belly `#d7e8a8`, a snout with 2 white teeth on the side it faces, which is the sign of its `vx`, and 1 white eye with a dark pupil. Its feet alternate on the same 4 frame cycle, driven by its own `x`.
+- Enemies: a 27 by 36 croc standing on its tile with its head 4 px into the cell above, body `#59a64a`, darker ridge and limbs `#3d7a33`, pale belly `#d7e8a8`, a snout with 2 white teeth on the side it faces, which is the sign of its `vx`, and 1 white eye with a dark pupil. Its feet alternate on the same 4 frame cycle, driven by its own `x`. The sprite is drawn at 27 by 36, never a 24 by 32 sprite stretched to fit, or the pixels come out uneven.
 - The scream burst: 3 rings expanding from Emmy's mouth to exactly `screamRadius`, 120 px, over 420 ms, staggered 60 ms apart, stroked 3 px, from `#ffffff` through `#ffd166` to `#f77f00` and fading to nothing, with 12 spark streaks radiating from the ring. It expands to the radius that actually stuns, so the player learns the reach by watching it. It is drawn only while Emmy is the active kid, since the cooldown is state-level and a player who swaps mid-burst would otherwise see it come out of Javi.
 - Apple, soccer ball and annoyance stars are drawn with `fillText` as the emoji glyphs for apple, soccer ball and star, sized 20, 16 and 12 px, which needs no image files. On Windows these come from Segoe UI Emoji.
 - Stars: `starsPerEnemy` stars circling the enemy's head on a 1200 ms orbit, radius 14 px, drawn only while `annoyedMs` is above 0. The angle comes from `annoyedMs` rather than a clock, so the renderer needs no `Date`.
 - The checkpoint: a flag, a 4 px pole 32 px tall in `#f1faee` with a `#e63946` triangle at the top. The end marker: the stolen stash, 3 apple glyphs at 20 px across the cell and the one above it. The start cell is drawn as empty.
 - A control hint, 14 px in `#b7e4c7`, bottom left: the 4 keys in words. A page that opens from a double-click has nowhere else to say them.
-- Only the active kid is drawn. The inactive one has no position of its own between hand-overs.
+- Both kids are drawn from step 5: the active one leads and the other follows a short way behind, as the partner does in the games this is an homage to. The follower is a drawing and not a body. It has no position in the state, it cannot be hurt, it collects nothing, it collides with nothing, and no logic function can see it. `Enemies.collide` and `Pickups.collect` are still handed `state.kids[state.active]` and nothing else, which test 10 pins.
+- How the follower is placed: the renderer keeps a fixed ring of the last 30 frames of the leader, each entry holding its bottom centre, `facing`, `onGround` and `vy`. The follower is drawn at the first entry walking back from the newest whose path distance from the leader reaches 26 px, aligned bottom centre to its own box, which is the same alignment `Game.swap` uses. When the leader is standing still no entry is far enough away, so the follower stands 26 px behind its facing instead of on top of it. Its pose comes from the stored `onGround` and `vy` by the same rules as the leader's, so it jumps where the leader jumped; it never screams and never kicks, because those are the active kid's.
+- The ring is reset to the current position whenever the leader moves more than 64 px in 1 frame, which is a respawn or the hurt hand-over rather than running. Without that the follower would streak across the level behind a kid who was teleported.
+- A dead kid is not drawn. After a hurt the survivor walks alone until `Game.respawn` brings both back.
 - Head-up display: the apple count as the apple glyph and a number, top left, 20 px, white; the active kid's name top right.
 - A win screen: the play area dimmed to 60 percent black with "Apples recovered" and the final count centred.
 
@@ -321,7 +332,7 @@ Coding agent: everything below this line is history, not instructions. Do not ac
 - **Load handling:** Not affected, as nothing is queued and there is no external dependency.
 - **Resiliency:** Not affected, as there is no dependency that can fail.
 - **Long-running operation:** Affected. The page stays up with per-enemy stun timers, so finished timers, the spent ball and defeated enemies are removed in the same step they end rather than left behind.
-- **Memory:** Affected. No array or collection grows without bound during play: the enemies and the apples are created once at level load and are marked rather than added to or removed, at most 1 ball exists at a time, and an annoyed enemy's stars are drawn from its `annoyedMs` with no objects behind them. The ball and the recorded checkpoint are bounded named state and are meant to outlive the frame that made them; what must not happen is an array that keeps growing. Test 31 pins that over a 10 second run.
+- **Memory:** Affected. The renderer's follower ring is 30 entries allocated once and written in place by a wrapping index, never pushed to, and the sprite cache is 42 canvases built once on the first frame. No array or collection grows without bound during play: the enemies and the apples are created once at level load and are marked rather than added to or removed, at most 1 ball exists at a time, and an annoyed enemy's stars are drawn from its `annoyedMs` with no objects behind them. The ball and the recorded checkpoint are bounded named state and are meant to outlive the frame that made them; what must not happen is an array that keeps growing. Test 31 pins that over a 10 second run.
 - **High availability:** Not affected, since it is 1 local page with no instance to agree with.
 - **Concurrency:** Not affected, as it is single threaded with no workers.
 - **Caching and refresh:** Not affected, because the only startup data is the level itself and reloading the page is the refresh.
@@ -357,6 +368,7 @@ Acceptance criteria that no test covers, each with its reason:
 | The characters read as drawn figures rather than rectangles | Only a human looking at them can judge it. The renderer is the untested shell by design, and a test that asserted a pixel colour would pin the drawing in place rather than check it |
 | Emmy's scream shows a burst that reaches the radius it stuns | Same: the stun radius is pinned by test 17, and the drawing that matches it is in the shell |
 | The frame rate does not drop when the art gets heavier | No profiler exists with nothing installed. Measured instead from the page's own frame timing before and after the step, recorded under Measurements |
+| The follower trails the leader without sitting on top of it or streaking across the level | It is drawing state in the shell, which has no test by design, and what counts as a good gap is a judgment. The rules it follows are pinned in Presentation and checked by watching it, including a swap, a hurt and a respawn |
 
 ### Step plan
 
@@ -367,7 +379,8 @@ Acceptance criteria that no test covers, each with its reason:
 | 2b | The hand-over | Tests 32 to 34 red, then `Game.swap`, `Enemies.collide`, `Game.update` and `Game.respawn` changed so the incoming kid arrives where the outgoing one stood and a hurt hand-over is not instantly fatal. Done when all 34 pass | Done, red and green at 1bd5ec8 in 1 prompt |
 | 3 | Shell | `index.html`, `src/render.js`, `src/input.js` and the 240 by 20 `src/leveldata.js`. Done when the level can be played start to finish by double-clicking the page, with every test still green | Done at b569b3c in 1 prompt, reviewed, not yet played |
 | 4 | The look | Tests 35 and 36 red, then `enemyHeight` 32 and `src/render.js` rewritten: pixel sprites for both kids and the enemy with a 4 frame walk cycle, textured tiles, a 4 layer parallax backdrop, the scream burst, and bug 3's grass cap. Done when all 36 pass and the page draws | Done in 1 prompt, reviewed, 36 green and the page seen. Not yet committed |
-| 5 | Play and review fixes | What play and review turn up, each fixed test-first with a new red test against the previous commit. Bug 4, the tunnel entrance, is held for this step because it is level data rather than drawing | Not started |
+| 5 | Bigger crocs and the follower | Test 35 rewritten red, then the enemy box to 27 by 36 with the croc sprite redrawn at that size, both kids drawn with the inactive one following the leader, and the 13 global functions in `src/render.js` moved onto the namespace. Done when all 36 pass and the follower behaves through a swap, a hurt and a respawn | Written, not handed over |
+| 6 | Play and review fixes | What play and review turn up, each fixed test-first with a new red test against the previous commit. Bug 4, the tunnel entrance, is held for this step because it is level data rather than drawing | Not started |
 
 ### Prompts
 
@@ -445,9 +458,15 @@ The step's 1 risk was the frame rate, and it is not a problem: 120 consecutive d
 
 What review found is in the triage table, rows 9 and 10: the backdrop wrap, where the prompt was the thing that was wrong and the agent's substitution is the better of 2 incomplete choices, confirmed by rendering the seam where it falls on screen; and 13 global functions in `src\render.js`, which the agent did not report and which the Code style rule forbids. Neither changes what the player sees. The 1 thing a human still has to judge is the backdrop as a composition: the hills and the canopy are close in colour and in scale, and every hill and every tree is identical, so it reads as a repeating pattern rather than a jungle with depth.
 
-#### Step 5 prompt sketch
+#### Step 5 prompt
 
-Written once play and review of the new look have produced a list. Each fix carries its own new test, proven red against the previous commit first. Bug 4, the tunnel entrance, is already on the list.
+`prompts\05.md`, SHA-256 B0C947D4, naming `prompts\RULES.md` at 8FFF85C2. Written after the human asked for bigger crocs, 36 px, and for both kids to be on screen with the active one leading and the other following.
+
+The crocs were the easy half. The box goes to 27 by 36, where 27 is 24 scaled by the same 1.125 so the croc keeps its proportions rather than being stretched, and the sprite is redrawn at that size rather than blitted larger. What made it worth measuring is that a 36 px croc no longer fits its tile: its head rises 4 px into the cell above, which puts the box across a tile edge and makes `Enemies.patrol` read 2 rows where it read 1. Forcing both values in memory against 712b9db showed that changes nothing that matters: no croc has a solid cell above it, the box still fits its cell horizontally, the stomp, the side touch and the kid standing on the head line all behave as before, and over 4000 patrol steps each all 9 crocs cover the same ground to within 3 px, which is the wider box meeting a wall sooner rather than the extra row.
+
+The follower was the decision. The obvious reading, a second kid with its own physics walking after the leader, would have meant a body that can be hurt, blocked by a wall or left on a ledge, and it would have broken the hand-over: `Game.swap` and `Enemies.collide` put the incoming kid exactly where the outgoing one stands, which tests 32 and 33 pin, and a partner with its own position has nowhere sensible to arrive. So the follower is a drawing and not a body, which is also what the partner is in the games this echoes. It replays the leader's own path 26 px back, out of a ring of 30 frames the renderer keeps, and no logic function can see it. Nothing in the rules changes, no test changes, and the contract's old line that the inactive kid has no position of its own stays literally true.
+
+Writing it turned up the cases that make a trail look broken, and the prompt names each: a leader standing still, where the gap has to come from the facing instead of the path, or the follower stands on top of the leader; a respawn, where a leader that moved more than 64 px in a frame has to reset the ring, or the follower streaks across the level; and a dead partner, which is drawn not at all. The 13 global functions from step 4 ride along, since the same file is open anyway.
 
 ### Triage of what came back
 
@@ -462,7 +481,7 @@ Written once play and review of the new look have produced a list. Each fix carr
 | 7 | 3 | `src\leveldata.js` compares grid characters with single quotes, against the Code style rule of double quotes | Necessary | Accepted, and reported before it was asked about | The step's own grid check matches any double-quoted run of grid characters, so `"S"` would have counted as a 1 character row and broken the length line. The agent chose the deviation to keep the check honest and said so. The better fix is a tighter check, `"([.#AECSX]{8,})"`, after which the quotes can go back |
 | 8 | 3 | `Input.read` is defined inside `Input.attach` rather than beside it, so it does not exist until the page attaches | Incidental | Accepted | The contract lists both on the namespace and `index.html` attaches before the first frame, so nothing is broken. It is the closure holding the key state, which is reasonable, and the shell has no test to care |
 | 9 | 4 | The backdrop strips repeat each shape at `x - 960` instead of the `x + 960` the prompt named | Necessary | Accepted, and the prompt was the thing that was wrong | The prompt's instruction was incomplete: a strip that tiles needs copies at `x - 960`, `x` and `x + 960`, since shapes overflow both edges. Of the 2 incomplete choices the agent's is the better one, because it supplies the hill tail that wraps onto the strip's left edge, which the prompt's version left as a notch. The agent's stated reason, that an `x + 960` copy is clipped away entirely, is wrong: for a hill spanning -30 to 150 the `+ 960` copy spans 930 to 1110 and 30 px of it are on the strip. The seam was then rendered at camera 3200, where it falls at screen x 480, and no notch is visible, so nothing is changed |
-| 10 | 4 | `src\render.js` declares 13 bare global functions rather than hanging them off its namespace, against the Code style rule of 1 namespace object per file | Incidental | Open, for step 5 | The agent did not report it. Confirmed on the live page: `drawRect`, `createSurface`, `mirrorCanvas`, `makeSprite`, `buildEmmySprite`, `buildJaviSprite`, `buildLizardSprite`, `drawEllipse`, `drawHill`, `buildBackdrop`, `buildCache`, `selectKidSprite` and `drawScreamBurst` are all global. Nothing collides today, but the runner evaluates every file into 1 shared scope alongside the fixtures' own `makeState`, `makeBox` and `makeEnemy`, and `drawRect` is exactly the name a later file would reach for. The fix is to move them onto `Render` |
+| 10 | 4 | `src\render.js` declares 13 bare global functions rather than hanging them off its namespace, against the Code style rule of 1 namespace object per file | Incidental | Carried into step 5, which rewrites the same file | The agent did not report it. Confirmed on the live page: `drawRect`, `createSurface`, `mirrorCanvas`, `makeSprite`, `buildEmmySprite`, `buildJaviSprite`, `buildLizardSprite`, `drawEllipse`, `drawHill`, `buildBackdrop`, `buildCache`, `selectKidSprite` and `drawScreamBurst` are all global. Nothing collides today, but the runner evaluates every file into 1 shared scope alongside the fixtures' own `makeState`, `makeBox` and `makeEnemy`, and `drawRect` is exactly the name a later file would reach for. The fix is to move them onto `Render` |
 
 ### Test evidence
 
@@ -508,8 +527,9 @@ Tests 32 to 34 are red and green in 1 commit, so their red column names the comm
 | 32 the incoming kid arrives on the spot | ccc4990 | expected 98, actual 0 | 1bd5ec8 | PASS |
 | 33 a hurt hands over with immunity | ccc4990 | expected 1000, actual 0 | 1bd5ec8 | PASS |
 | 34 immunity expires and the next touch costs | ccc4990 | expected true, actual false | 1bd5ec8 | PASS |
-| 35 every enemy fills its tile | dde93e3 | expected 32, actual 24 | step 4 working tree | PASS |
-| 36 a kid landing on an enemy's head stomps it | dde93e3 | expected "stomp", actual "none" | step 4 working tree | PASS |
+| 35 every enemy fills its tile | dde93e3 | expected 32, actual 24 | 712b9db | PASS, then rewritten in step 5 |
+| 35 every enemy is the configured size with its feet on the floor | 712b9db | expected 36, actual 32 | pending | pending |
+| 36 a kid landing on an enemy's head stomps it | dde93e3 | expected "stomp", actual "none" | 712b9db | PASS |
 
 Tests 35 and 36 are red and green in 1 commit, like 32 to 34. Their red was measured by the assistant before the prompt went out, not predicted: a scratch script loaded `src/*.js` exactly as the runner does and printed what each assertion would see against 1813ce0. `LevelData.buildState` gave enemies 24 px tall sitting 8 px below the top of their tile, and the stomp returned `"none"` because at 24 px the head is 8 px lower and the falling kid's feet stop short of it. The same script then forced `Config.enemyHeight` to 32 in memory, with no file changed, and both assertions came out green with no other edit: all 9 enemies filled their tile, the stomp returned `"stomp"` with the bounce at -520, a side touch still returned `"hurt"`, a kid standing on the tile above still returned `"none"`, and a 32 px enemy still touched exactly 1 row for the patrol. So the configuration line alone is the fix, and anything else the agent changes in the logic is outside the step.
 
