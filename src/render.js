@@ -75,8 +75,8 @@ Render.buildEmmySprite = function (swing, pose) {
         Render.drawRect(ctx, 2, 15, 2, 6, "#f7dcc0");
         Render.drawRect(ctx, 16, 15, 2, 6, "#f7dcc0");
       } else if (pose === "cheer") {
-        Render.drawRect(ctx, 2, 15, 2, 6, "#f7dcc0");
-        Render.drawRect(ctx, 16, 6, 2, 7, "#f7dcc0");
+        Render.drawRect(ctx, 0, 0, 2, 14, "#f7dcc0");
+        Render.drawRect(ctx, 16, 15, 2, 6, "#f7dcc0");
       } else {
         Render.drawRect(ctx, 2, 13 + swing, 2, 6, "#f7dcc0");
         Render.drawRect(ctx, 16, 13 - swing, 2, 6, "#f7dcc0");
@@ -117,8 +117,8 @@ Render.buildJaviSprite = function (swing, pose) {
       Render.drawRect(ctx, 1, 16, 2, 7, "#f7dcc0");
       Render.drawRect(ctx, 21, 13, 2, 7, "#f7dcc0");
     } else if (pose === "cheer") {
-      Render.drawRect(ctx, 1, 7, 2, 8, "#f7dcc0");
-      Render.drawRect(ctx, 21, 15, 2, 7, "#f7dcc0");
+      Render.drawRect(ctx, 1, 15, 2, 7, "#f7dcc0");
+      Render.drawRect(ctx, 20, 0, 3, 15, "#f7dcc0");
     } else {
       Render.drawRect(ctx, 1, 15 + swing, 2, 7, "#f7dcc0");
       Render.drawRect(ctx, 21, 15 - swing, 2, 7, "#f7dcc0");
@@ -302,11 +302,11 @@ Render.buildBeach = function () {
 Render.drawWinScreen = function (ctx, state) {
   ctx.drawImage(Render.cache.beach, 0, 0);
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(Render.cache.javi.cheering.right, 382, 334, 96, 136);
-  ctx.drawImage(Render.cache.emmy.cheering.right, 498, 358, 80, 112);
-  ctx.font = "56px 'Segoe UI Emoji', 'Segoe UI', sans-serif";
+  ctx.drawImage(Render.cache.javi.cheering.right, 342, 300, 120, 170);
+  ctx.drawImage(Render.cache.emmy.cheering.right, 518, 330, 100, 140);
+  ctx.font = "70px 'Segoe UI Emoji', 'Segoe UI', sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText("\uD83C\uDF4E", 566, 372);
+  ctx.fillText("\uD83C\uDF4E", 486, 356);
   ctx.textAlign = "left";
 
   Render.drawRect(ctx, 250, 120, 460, 96, "#1d1d1d");

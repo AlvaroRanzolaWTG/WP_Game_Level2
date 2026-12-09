@@ -465,3 +465,35 @@ registerTest("A kid landing on an enemy's head stomps it", function () {
   assertEqual(false, state.enemies[0].alive, "enemy alive");
   assertEqual(-520, state.kids.emmy.vy, "Emmy vy");
 });
+
+registerTest("Emmy walks into the pocket and takes the 3 apples in it", function () {
+  var state = LevelData.buildState();
+  var emmy = state.kids.emmy;
+  var i;
+  state.active = "emmy";
+  emmy.x = 5120;
+  emmy.y = 18 * Config.tileSize - emmy.height;
+  emmy.vy = 0;
+  emmy.onGround = true;
+  for (i = 0; i < 60; i += 1) {
+    Game.update(state, { right: true }, 1000 / 60);
+  }
+  assertEqual(3, state.applesTaken, "apples taken walking into the pocket");
+  assertEqual(true, emmy.alive, "Emmy alive");
+});
+
+registerTest("Javi is too tall for the pocket and stops at its mouth", function () {
+  var state = LevelData.buildState();
+  var javi = state.kids.javi;
+  var i;
+  state.active = "javi";
+  javi.x = 5120;
+  javi.y = 18 * Config.tileSize - javi.height;
+  javi.vy = 0;
+  javi.onGround = true;
+  for (i = 0; i < 60; i += 1) {
+    Game.update(state, { right: true }, 1000 / 60);
+  }
+  assertEqual(5224, javi.x, "Javi x at the pocket mouth");
+  assertEqual(0, state.applesTaken, "apples taken by Javi");
+});
