@@ -27,6 +27,28 @@
     ctx.imageSmoothingEnabled = false;
     var state = LevelData.buildState();
     Input.attach(window);
+
+    function canvasPoint(event) {
+      var rect = canvas.getBoundingClientRect();
+      return {
+        x: (event.clientX - rect.left) * canvas.width / rect.width,
+        y: (event.clientY - rect.top) * canvas.height / rect.height
+      };
+    }
+    canvas.addEventListener("mousemove", function (event) {
+      var point = canvasPoint(event);
+      var over = state.won === true && Render.restartHit(point.x, point.y);
+      Render.restartHover = over;
+      canvas.style.cursor = over ? "pointer" : "default";
+    });
+    canvas.addEventListener("click", function (event) {
+      var point = canvasPoint(event);
+      if (state.won === true && Render.restartHit(point.x, point.y)) {
+        state = LevelData.buildState();
+        Render.restartHover = false;
+        canvas.style.cursor = "default";
+      }
+    });
     var previous = null;
     var accumulator = 0;
     function frame(timestamp) {

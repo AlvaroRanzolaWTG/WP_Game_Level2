@@ -299,6 +299,25 @@ Render.buildBeach = function () {
   return surface.canvas;
 };
 
+Render.restartButton = { x: 740, y: 470, width: 180, height: 46 };
+Render.restartHover = false;
+
+Render.restartHit = function (px, py) {
+  var b = Render.restartButton;
+  return px >= b.x && px < b.x + b.width && py >= b.y && py < b.y + b.height;
+};
+
+Render.drawRestartButton = function (ctx) {
+  var b = Render.restartButton;
+  Render.drawRect(ctx, b.x, b.y, b.width, b.height, "#1d1d1d");
+  Render.drawRect(ctx, b.x + 4, b.y + 4, b.width - 8, b.height - 8, Render.restartHover ? "#ffe066" : "#ffffff");
+  ctx.fillStyle = "#1d1d1d";
+  ctx.font = "bold 24px 'Segoe UI', sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("Start again", b.x + b.width / 2, b.y + 31);
+  ctx.textAlign = "left";
+};
+
 Render.drawWinScreen = function (ctx, state) {
   ctx.drawImage(Render.cache.beach, 0, 0);
   ctx.imageSmoothingEnabled = false;
@@ -333,6 +352,7 @@ Render.drawWinScreen = function (ctx, state) {
   ctx.font = "bold 32px 'Segoe UI', sans-serif";
   ctx.fillText("You took back " + state.applesTaken + " of " + Config.appleCount + " apples", 480, 512);
   ctx.textAlign = "left";
+  Render.drawRestartButton(ctx);
 };
 
 Render.buildCache = function () {

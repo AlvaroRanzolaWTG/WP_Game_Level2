@@ -497,3 +497,22 @@ registerTest("Javi is too tall for the pocket and stops at its mouth", function 
   assertEqual(5224, javi.x, "Javi x at the pocket mouth");
   assertEqual(0, state.applesTaken, "apples taken by Javi");
 });
+
+registerTest("The Start again button answers a point inside it and refuses one outside", function () {
+  assertEqual("function", typeof Render.restartHit, "Render.restartHit is a function");
+  assertEqual(true, Render.restartHit(830, 493), "the middle of the button");
+  assertEqual(false, Render.restartHit(739, 493), "one pixel left of its left edge");
+  assertEqual(false, Render.restartHit(920, 493), "the pixel past its right edge");
+  assertEqual(false, Render.restartHit(830, 469), "one pixel above its top edge");
+  assertEqual(false, Render.restartHit(830, 516), "the pixel past its bottom edge");
+});
+
+registerTest("The Start again button sits wholly inside the canvas", function () {
+  var b;
+  assertEqual("object", typeof Render.restartButton, "Render.restartButton is an object");
+  b = Render.restartButton;
+  assertEqual(true, b.x >= 0, "its left edge is on the canvas");
+  assertEqual(true, b.y >= 0, "its top edge is on the canvas");
+  assertEqual(true, b.x + b.width <= Config.canvasWidth, "its right edge is on the canvas");
+  assertEqual(true, b.y + b.height <= Config.canvasHeight, "its bottom edge is on the canvas");
+});
